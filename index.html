@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>实用医学统计学与SAS应用（第2版）· 在线刷题系统</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 顶部导航栏 -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="btn-menu" class="icon-btn mobile-only" title="章节菜单" aria-label="打开章节菜单">☰</button>
+        <div class="brand">
+          <span class="brand-badge">STAT</span>
+          <div class="brand-text">
+            <h1>医学统计学刷题库</h1>
+            <p>实用医学统计学与 SAS 应用（第 2 版）· 23 章全覆盖</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-center">
+        <div class="difficulty-switcher" role="group" aria-label="回答难度模式">
+          <button class="diff-btn" data-mode="easy" title="给出公式与词库点选，适合入门与快速过关">
+            <span class="dot dot-easy"></span>入门引导
+          </button>
+          <button class="diff-btn active" data-mode="standard" title="给出公式框架，手动填入关键数据与术语，自动判分">
+            <span class="dot dot-std"></span>标准考场
+          </button>
+          <button class="diff-btn" data-mode="challenge" title="隐藏公式与填空框架，独立作答后对照规范答案自评">
+            <span class="dot dot-hard"></span>挑战盲写
+          </button>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="font-ctrl" role="group" aria-label="字体大小调节" title="调节题目与答案解析字体大小">
+          <button id="btn-font-dec" class="font-btn" title="缩小字体">A-</button>
+          <span id="font-size-lbl" class="font-lbl">标准</span>
+          <button id="btn-font-inc" class="font-btn" title="放大字体">A+</button>
+        </div>
+        <button id="btn-sync" class="sync-btn" title="跨设备云端同步">
+          <span id="sync-dot" class="sync-dot"></span>
+          <span id="sync-label">云同步</span>
+        </button>
+        <button id="btn-theme" class="icon-btn" title="切换深色/浅色主题">🌙</button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <!-- 左侧章节栏 -->
+      <aside id="sidebar" class="sidebar">
+        <!-- 题库来源独立切换（绝不混在一起） -->
+        <div class="bank-switcher" role="tablist" aria-label="题库切换">
+          <button class="bank-tab active" data-bank="textbook">📘 教材原题</button>
+          <button class="bank-tab" data-bank="mock">🎯 期末模拟题</button>
+        </div>
+
+        <div class="sidebar-stats">
+          <div class="stat-pill">
+            <span class="stat-num" id="stat-done">0</span>
+            <span class="stat-lbl">已刷题</span>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-num" id="stat-acc">0%</span>
+            <span class="stat-lbl">正确率</span>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-num" id="stat-wrong">0</span>
+            <span class="stat-lbl">错题本</span>
+          </div>
+        </div>
+
+        <div class="special-nav">
+          <button class="nav-special active" data-view="all" id="nav-all-btn">📚 本库全部题目</button>
+          <button class="nav-special" data-view="quick" id="nav-quick-btn">⚡ 随机快刷（做一题出一解）</button>
+          <button class="nav-special" data-view="random" id="nav-random-btn">🎲 随机抽题 20 道</button>
+          <button class="nav-special" data-view="wrong">❌ 本库错题本 <span class="badge" id="badge-wrong">0</span></button>
+          <button class="nav-special" data-view="fav">⭐ 本库收藏夹 <span class="badge" id="badge-fav">0</span></button>
+        </div>
+
+        <div id="sidebar-chapter-heading" class="sidebar-section-title">按章节刷题（23 章）</div>
+        <nav id="chapter-list" class="chapter-list"></nav>
+      </aside>
+      <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+
+      <!-- 右侧主刷题区 -->
+      <main class="main-area">
+        <!-- 筛选与进度条 -->
+        <section class="toolbar">
+          <div class="toolbar-top">
+            <div>
+              <h2 id="current-title">全书总题库</h2>
+              <p id="current-subtitle" class="subtitle">加载题库中...</p>
+            </div>
+            <div class="toolbar-actions">
+              <button id="btn-toggle-notes" class="notes-toggle-btn" title="做题前先复习本章常考知识点">📖 知识点复习</button>
+              <button id="btn-shuffle" class="ghost-btn" title="打乱当前列表顺序">🔀 乱序</button>
+              <button id="btn-reset-view" class="ghost-btn" title="清空当前筛选条件的作答记录">↺ 重做本章</button>
+            </div>
+          </div>
+
+          <div class="filter-row">
+            <div class="chip-group" id="type-filters">
+              <button class="filter-chip active" data-type="all">全部题型</button>
+              <button class="filter-chip" data-type="judge">判断题</button>
+              <button class="filter-chip" data-type="mcq">选择题</button>
+              <button class="filter-chip" data-type="short">简答题</button>
+              <button class="filter-chip" data-type="calc">计算分析（SAS读图）</button>
+              <button class="filter-chip" data-type="concept">概念/名词</button>
+              <button class="filter-chip" data-type="sas">SAS编程</button>
+            </div>
+            <div class="filter-right">
+              <select id="status-filter" class="select-sm" aria-label="作答状态筛选">
+                <option value="all">全部状态</option>
+                <option value="unanswered">仅看未做</option>
+                <option value="wrong">仅看做错</option>
+                <option value="correct">仅看做对</option>
+              </select>
+              <input id="search-input" class="search-sm" type="search" placeholder="搜索题干/考点..." />
+            </div>
+          </div>
+
+          <div class="progress-wrap">
+            <div class="progress-track">
+              <div id="progress-fill" class="progress-fill" style="width: 0%"></div>
+            </div>
+            <span id="progress-text" class="progress-text">0 / 0</span>
+          </div>
+        </section>
+
+        <!-- 随机快刷状态条（仅在随机快刷模式显示） -->
+        <section id="quick-bar" class="quick-bar hidden"></section>
+
+        <!-- 闭卷限时模考控制条（仅在 2024 真题结构模拟卷显示） -->
+        <section id="exam-bar" class="exam-bar hidden"></section>
+
+        <!-- 本章常考知识点复习面板（可展开/收起） -->
+        <section id="notes-panel" class="notes-panel hidden"></section>
+
+        <!-- 题目卡片区 -->
+        <section id="question-stage" class="question-stage"></section>
+
+        <!-- 底部悬浮切题栏（电脑端和手机端始终可见，无需下滑） -->
+        <section class="pager-bar">
+          <button id="btn-prev" class="nav-btn">← 上一题</button>
+          <div class="pager-mid">
+            <button id="btn-sheet" class="ghost-btn">📋 答题卡 (<span id="sheet-pos">0/0</span>)</button>
+            <label class="autonext-pill" title="做对选择题/判断题后自动跳转下一题（全模式生效）">
+              <input id="chk-global-autonext" type="checkbox" />
+              <span>⚡ 做对自动下一题</span>
+            </label>
+          </div>
+          <button id="btn-next" class="nav-btn primary">下一题 →</button>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- 答题卡弹窗 -->
+  <div id="sheet-modal" class="modal hidden">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h3>📋 当前列表答题卡</h3>
+        <button class="icon-btn close-modal" data-target="sheet-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="sheet-legend">
+          <span><i class="lg-dot lg-none"></i>未做</span>
+          <span><i class="lg-dot lg-ok"></i>正确</span>
+          <span><i class="lg-dot lg-bad"></i>错误</span>
+          <span><i class="lg-dot lg-cur"></i>当前</span>
+        </div>
+        <div id="sheet-grid" class="sheet-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 跨设备云端同步弹窗 -->
+  <div id="sync-modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>☁️ 跨设备线上同步中心</h3>
+        <button class="icon-btn close-modal" data-target="sync-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="sync-tabs">
+          <button class="sync-tab active" data-tab="gist">GitHub Gist 私有云</button>
+          <button class="sync-tab" data-tab="worker">自定义同步 API</button>
+          <button class="sync-tab" data-tab="code">极速同步口令</button>
+        </div>
+
+        <!-- Tab 1: GitHub Gist -->
+        <div id="sync-pane-gist" class="sync-pane">
+          <p class="help-text">
+            永久免费、无需搭服务器！如果你之前在「实验动物学刷题网站」生成过 GitHub Token，**可以直接复用同一个 Token**（两套题库会自动存在不同的私有文件里，互不干扰）；没有的话点下方按钮一键生成：
+            <a href="https://github.com/settings/tokens/new?scopes=gist&description=MedStatQuizSync" target="_blank" rel="noopener" style="color:var(--primary);font-weight:700;text-decoration:underline;margin-left:4px;">点此一键生成 Token ↗</a>
+          </p>
+          <label class="field-label">GitHub Token（仅保存在本设备浏览器）</label>
+          <input id="gist-token" class="text-input" type="password" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx" />
+          <label class="field-label">Gist ID（留空即可，首次同步会自动创建私有云存档）</label>
+          <input id="gist-id" class="text-input" type="text" placeholder="留空自动创建" />
+          <label class="check-row">
+            <input id="gist-autosync" type="checkbox" checked />
+            <span>每次答题后自动静默同步到云端</span>
+          </label>
+          <div class="btn-row">
+            <button id="btn-gist-save" class="primary-btn">连接并开启自动同步</button>
+            <button id="btn-gist-copy-link" class="ok-btn">🔗 复制手机一键同步链接</button>
+            <button id="btn-gist-pull" class="ghost-btn">从云端拉取</button>
+            <button id="btn-gist-push" class="ghost-btn">强制覆盖云端</button>
+          </div>
+        </div>
+
+        <!-- Tab 2: Custom Worker / API -->
+        <div id="sync-pane-worker" class="sync-pane hidden">
+          <p class="help-text">
+            搭配附带的 <code>cloudflare-worker-sync.js</code>（免费部署在 Cloudflare Workers），无需账号，只需输入相同的“同步房间口令”即可在多设备间实时同步。
+          </p>
+          <label class="field-label">同步接口 URL</label>
+          <input id="worker-url" class="text-input" type="url" placeholder="https://your-sync-worker.workers.dev" />
+          <label class="field-label">自定义同步房间口令（如手机号或专属暗号）</label>
+          <input id="worker-room" class="text-input" type="text" placeholder="例如：medstat-2026-myroom" />
+          <label class="check-row">
+            <input id="worker-autosync" type="checkbox" checked />
+            <span>每次答题后自动静默同步</span>
+          </label>
+          <div class="btn-row">
+            <button id="btn-worker-save" class="primary-btn">保存并立即同步</button>
+            <button id="btn-worker-pull" class="ghost-btn">从云端拉取</button>
+          </div>
+        </div>
+
+        <!-- Tab 3: Sync Code / JSON -->
+        <div id="sync-pane-code" class="sync-pane hidden">
+          <p class="help-text">
+            零配置跨设备迁移：点击“生成同步口令”复制后发给微信/文件传输助手，在手机或另一台电脑粘贴恢复即可（自动合并已有记录）。
+          </p>
+          <textarea id="sync-code-box" class="code-textarea" rows="4" placeholder="在此生成或粘贴同步口令..."></textarea>
+          <div class="btn-row">
+            <button id="btn-code-gen" class="primary-btn">生成并复制同步口令</button>
+            <button id="btn-code-apply" class="ghost-btn">粘贴并合并进度</button>
+            <button id="btn-export-json" class="ghost-btn">导出 JSON 备份</button>
+          </div>
+        </div>
+
+        <div id="sync-status-msg" class="sync-status-msg"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 教材原题数据 -->
+  <script src="data/part1.js"></script>
+  <script src="data/part2.js"></script>
+  <script src="data/part3.js"></script>
+  <script src="data/part4.js"></script>
+  <script src="data/part5.js"></script>
+  <!-- 苏州大学期末考纲模拟题数据（独立题库，不与教材原题混合） -->
+  <script src="data/mock_part1.js"></script>
+  <script src="data/mock_part2.js"></script>
+  <script src="data/mock_part3.js"></script>
+  <script src="data/mock_part4.js"></script>
+  <script src="data/mock_part5_suzhou.js"></script>
+  <script src="data/mock_part6_classroom.js"></script>
+  <script src="data/mock_part7_ppt.js"></script>
+  <!-- 全书23章“说人话”小白急救速通卡与常考知识点总结 -->
+  <script src="data/guides.js"></script>
+  <script src="data/notes.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
