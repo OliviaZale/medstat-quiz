@@ -4,15 +4,48 @@
 
   // 苏州大学考试范围章节 ID（第 2 版教材对应章节号，含四班重点 Meta 分析第 23 章及真题冲刺专题 99）
   const EXAM_SCOPE_IDS = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 17, 18, 19, 23, 99]);
+  // 老师考前划重点明确限定的必考大题章节（期末模拟题仅在对应章节保留简答/计算大题，其余章节仅保留选择题）
+  const MUST_SHORT_CHAPTERS = new Set([6, 7, 19]);               // 2 大必考简答方向：样本含量(Ch6/7) + 生存分析(Ch19)
+  const MUST_CALC_CHAPTERS = new Set([9, 10, 12, 17, 18, 19]);   // 6 大必考 SAS 计算分析章节：P179/P202/P251-254/P359-380/P392-393/P429-434
 
-  // 独立构建两个题库（绝不混合）
+  // 智能归类题型（提前定义供 buildBank 过滤使用）
+  function classifyType(q) {
+    if (q.type === "judge") return "judge";
+    if (q.type === "mcq") return "mcq";
+    const cat = (q.category || "").toLowerCase();
+    if (cat.includes("计算") || cat.includes("读图") || cat.includes("原图") || (Array.isArray(q.sasImages) && q.sasImages.length > 0)) return "calc";
+    if (cat.includes("简答") || cat.includes("问答")) return "short";
+    if (cat.includes("sas") || cat.includes("编程")) return "sas";
+    return "concept";
+  }
+
+  // 独立构建两个题库（绝不混合；期末模拟题严格按考情精简：仅必考章节保留简答/计算大题，其余章节仅保留选择题）
   function buildBank(rawList, bankKey) {
-    const chs = (rawList || []).slice().sort((a, b) => a.id - b.id);
+    const chs = (rawList || []).slice().sort((a, b) => a.id - b.id).map((ch) => {
+      let list = (ch.questions || []).slice();
+      if (bankKey === "mock") {
+        const allowShort = MUST_SHORT_CHAPTERS.has(ch.id);
+        const allowCalc = MUST_CALC_CHAPTERS.has(ch.id);
+        list = list.filter((q) => {
+          const t = classifyType(q);
+          if (t === "mcq") return true;
+          if (t === "short") return allowShort;
+          if (t === "calc") return allowCalc;
+          return false;
+        });
+        // 必考简答与课本原例题（SAS原图）置顶，一眼可见
+        list.sort((a, b) => {
+          const score = (x) => (x.mustExamShort ? 3 : 0) + (Array.isArray(x.sasImages) && x.sasImages.length ? 2 : 0) + (classifyType(x) === "calc" || classifyType(x) === "short" ? 1 : 0);
+          return score(b) - score(a);
+        });
+      }
+      return { ...ch, questions: list };
+    }).filter((ch) => ch.questions.length > 0);
     const qs = [];
     const map = new Map();
     chs.forEach((ch) => {
       map.set(ch.id, ch);
-      (ch.questions || []).forEach((q, idx) => {
+      ch.questions.forEach((q, idx) => {
         q._bank = bankKey;
         q._chapterId = ch.id;
         q._chapterTitle = ch.title;
@@ -320,17 +353,6 @@
     updateSyncIndicator();
   }
 
-  // 智能归类题型（严格区分 判断 / 选择 / 简答 / 计算分析(SAS读图) / 概念名词 / SAS编程）
-  function classifyType(q) {
-    if (q.type === "judge") return "judge";
-    if (q.type === "mcq") return "mcq";
-    const cat = (q.category || "").toLowerCase();
-    if (cat.includes("计算") || cat.includes("读图") || cat.includes("原图") || (Array.isArray(q.sasImages) && q.sasImages.length > 0)) return "calc";
-    if (cat.includes("简答") || cat.includes("问答")) return "short";
-    if (cat.includes("sas") || cat.includes("编程")) return "sas";
-    return "concept";
-  }
-
   // 合并两份跨设备进度（按题目的 updatedAt 取最新）
   function mergeRemoteState(remote) {
     if (!remote || typeof remote !== "object") return false;
@@ -451,16 +473,25 @@
       ? `苏州大学考纲章节（${active.chapters.length} 章）`
       : `按章节刷题（${active.chapters.length} 章）`;
 
-    // 根据当前题库显示/隐藏适用题型筛选标签
+    // 根据当前题库显示/隐藏适用题型筛选标签与快捷入口
     const sasImgCount = active.questions.filter((q) => Array.isArray(q.sasImages) && q.sasImages.length > 0).length;
+    const mustShortCount = active.questions.filter((q) => classifyType(q) === "short").length;
+    if ($("nav-sasimg-btn")) $("nav-sasimg-btn").style.display = currentBank === "mock" && sasImgCount > 0 ? "" : "none";
+    if ($("badge-sasimg")) $("badge-sasimg").textContent = sasImgCount;
+    if ($("nav-mustshort-btn")) $("nav-mustshort-btn").style.display = currentBank === "mock" && mustShortCount > 0 ? "" : "none";
+    if ($("badge-mustshort")) $("badge-mustshort").textContent = mustShortCount;
+
     const sasChip = $("chip-sasimg");
-    if (sasChip) sasChip.textContent = sasImgCount ? `📊 SAS 读图专练 (${sasImgCount})` : "📊 SAS 读图专练";
+    if (sasChip) sasChip.textContent = sasImgCount ? `📘 课本原例题 (${sasImgCount})` : "📘 课本原例题（SAS原图）";
+    if ($("chip-short")) $("chip-short").textContent = currentBank === "mock" ? "🔴 必考简答" : "简答题";
+    if ($("chip-calc")) $("chip-calc").textContent = currentBank === "mock" ? "🔵 必考计算(SAS)" : "计算分析（SAS读图）";
+
     document.querySelectorAll("#type-filters .filter-chip").forEach((chip) => {
       const t = chip.dataset.type;
       if (t === "sasimg") {
         chip.style.display = sasImgCount > 0 ? "" : "none";
       } else if (currentBank === "mock") {
-        chip.style.display = ["all", "judge", "mcq", "short", "calc"].includes(t) ? "" : "none";
+        chip.style.display = ["all", "mcq", "short", "calc"].includes(t) ? "" : "none";
       } else {
         chip.style.display = "";
       }
@@ -484,16 +515,29 @@
       });
       const pct = qs.length ? Math.round((done / qs.length) * 100) : 0;
       const isExam = EXAM_SCOPE_IDS.has(ch.id);
+      let examBadgesHtml = "";
+      if (currentBank === "mock") {
+        const isShortCh = MUST_SHORT_CHAPTERS.has(ch.id);
+        const isCalcCh = MUST_CALC_CHAPTERS.has(ch.id);
+        const hasOrigEx = qs.some((q) => Array.isArray(q.sasImages) && q.sasImages.length > 0);
+        const pills = [];
+        if (isShortCh) pills.push(`<span class="exam-pill pill-short">🔴 必考简答</span>`);
+        if (isCalcCh) pills.push(`<span class="exam-pill pill-calc">🔵 必考SAS计算</span>`);
+        if (hasOrigEx) pills.push(`<span class="exam-pill pill-orig">📘 课本原例题</span>`);
+        if (!isShortCh && !isCalcCh) pills.push(`<span class="exam-pill pill-mcq-only">仅选择题</span>`);
+        examBadgesHtml = `<div class="chapter-exam-pills">${pills.join("")}</div>`;
+      }
       const btn = document.createElement("button");
       btn.className = "chapter-item" + (currentView === ch.id ? " active" : "");
       btn.innerHTML = `
         <div class="chapter-item-top">
           <span>${ch.title}</span>
-          <span style="display:inline-flex;gap:4px;align-items:center;">
-            ${isExam ? `<span class="exam-pill">考纲</span>` : ""}
+          <span style="display:inline-flex;gap:4px;align-items:center;flex-shrink:0;">
+            ${currentBank !== "mock" && isExam ? `<span class="exam-pill">考纲</span>` : ""}
             <span class="badge">${qs.length}题</span>
           </span>
         </div>
+        ${examBadgesHtml}
         <div class="chapter-item-meta">
           <span>已做 ${done}/${qs.length}</span>
           <span>正确 ${ok}</span>
@@ -510,24 +554,31 @@
     });
   }
 
-  // 模拟题全真组卷（严格按今年最新真题结构：选择题 20×1' + 简答题 2×10' + 计算分析/SAS读图为主 6×10' = 28题/100分）
+  // 模拟题全真组卷（严格按今年最新考纲：单选 20×1' + 必考简答 2×10'(样本含量+生存分析) + 6大必考章 SAS 计算 6×10' = 28题/100分）
   function buildMockExamPaper(pool) {
     const shuffle = (arr) => arr.slice().sort(() => Math.random() - 0.5);
-    const pick = (t, n) => shuffle(pool.filter((q) => classifyType(q) === t)).slice(0, n);
+    const pickMcq = shuffle(pool.filter((q) => classifyType(q) === "mcq")).slice(0, 20);
+
+    // 2 道简答题：1 道第 6/7 章（优先老师点名样本含量 vid-ch6-q1）+ 1 道第 19 章（优先老师点名生存分析 vid-ch19-q1）
+    const shortPool = pool.filter((q) => classifyType(q) === "short");
+    const s67 = shortPool.filter((q) => q._chapterId === 6 || q._chapterId === 7);
+    const s19 = shortPool.filter((q) => q._chapterId === 19);
+    const pickShort = [
+      s67.find((q) => q.mustExamShort) || shuffle(s67)[0],
+      s19.find((q) => q.mustExamShort) || shuffle(s19)[0]
+    ].filter(Boolean);
+
+    // 6 道计算分析题：严格从 6 大必考章（9, 10, 12, 17, 18, 19）每章抽 1 道，优先抽带教材 SAS 原图的课本原例题
     const calcPool = pool.filter((q) => classifyType(q) === "calc");
-    const sasImgCalc = shuffle(calcPool.filter((q) => Array.isArray(q.sasImages) && q.sasImages.length > 0));
-    const sasTextCalc = shuffle(calcPool.filter((q) => !(Array.isArray(q.sasImages) && q.sasImages.length > 0) && q.sasOutput));
-    const sasCalc = [...sasImgCalc, ...sasTextCalc];
-    const otherCalc = shuffle(calcPool.filter((q) => !q.sasOutput && !(Array.isArray(q.sasImages) && q.sasImages.length > 0)));
-    // 6 道计算分析题以 SAS 读图为主（优先抽 5 道 SAS 读图 + 1 道经典手算/补充）
-    const pickedCalc = [...sasCalc.slice(0, 5), ...otherCalc.slice(0, 1)];
-    if (pickedCalc.length < 6) {
-      const used = new Set(pickedCalc.map((q) => q.id));
-      for (const q of shuffle(calcPool)) {
-        if (!used.has(q.id) && pickedCalc.length < 6) pickedCalc.push(q);
-      }
+    const pickedCalc = [];
+    for (const chId of [9, 10, 12, 17, 18, 19]) {
+      const chCalcs = calcPool.filter((q) => q._chapterId === chId);
+      const withImg = shuffle(chCalcs.filter((q) => Array.isArray(q.sasImages) && q.sasImages.length > 0));
+      const noImg = shuffle(chCalcs.filter((q) => !(Array.isArray(q.sasImages) && q.sasImages.length > 0)));
+      const pickOne = withImg[0] || noImg[0];
+      if (pickOne) pickedCalc.push(pickOne);
     }
-    return [...pick("mcq", 20), ...pick("short", 2), ...pickedCalc];
+    return [...pickMcq, ...pickShort, ...pickedCalc];
   }
 
   // 随机快刷：优先抽未做/错题，随机洗牌，做完一题立刻出答案与解析
@@ -604,11 +655,20 @@
     if (currentView === "all") {
       base = active.questions.slice();
       $("current-title").textContent = currentBank === "mock"
-        ? `🎯 期末模拟题库（苏州大学考纲 ${active.chapters.length} 章）`
+        ? `🎯 期末模拟题库（按今年考情精准精简 · ${active.chapters.length} 章）`
         : `📘 教材原题库（全书 ${active.chapters.length} 章）`;
       $("current-subtitle").textContent = currentBank === "mock"
-        ? `共 ${base.length} 道原创考纲模拟题（判断 / 选择 / 简答 / SAS读图计算分析），与教材原题完全分离`
+        ? `共 ${base.length} 题：仅 Ch6/7/19 保留必考简答，仅 Ch9/10/12/17/18/19 保留 6 大必考 SAS 计算大题，其余章节只留选择题`
         : `共 ${base.length} 道教材课后练习题，标有「考纲」的章节为期末考试范围`;
+    } else if (currentView === "sasimg") {
+      base = active.questions.filter((q) => Array.isArray(q.sasImages) && q.sasImages.length > 0);
+      $("current-title").textContent = `📘 课本原例题 · 教材真实 SAS 原图专练（${base.length} 题）`;
+      $("current-subtitle").textContent = "覆盖老师点名的 6 大必考章（Ch9/10/12/17/18/19 · P179/P202/P251-254/P359-380/P392-393/P429-434），点击原图可全屏放大";
+    } else if (currentView === "mustshort") {
+      base = active.questions.filter((q) => classifyType(q) === "short")
+        .sort((a, b) => (b.mustExamShort ? 1 : 0) - (a.mustExamShort ? 1 : 0));
+      $("current-title").textContent = `🔴 必考简答题专练（Ch6/7 样本含量 + Ch19 生存分析）`;
+      $("current-subtitle").textContent = "前 2 题为老师录音直接点名必考的 2 道 10 分简答核心题，附同章高频拓展简答";
     } else if (currentView === "quick") {
       if (!quickQueue.length) quickQueue = buildQuickQueue(active.questions);
       base = quickQueue.slice();
@@ -1320,6 +1380,8 @@
           <div class="q-tags">
             <span class="tag ${q._bank === "mock" ? "tag-bank-mock" : ""}">${q._bank === "mock" ? "🎯 模拟题" : "📘 教材原题"}</span>
             <span class="tag">${escapeHtml(q._chapterTitle)}</span>
+            ${q.mustExamShort ? `<span class="tag tag-must-short">🔴 老师点名必考简答</span>` : ""}
+            ${Array.isArray(q.sasImages) && q.sasImages.length ? `<span class="tag tag-orig-ex">📘 课本原例题 · SAS原图</span>` : ""}
             <span class="tag tag-cat">${escapeHtml(q.category || "练习题")} #${q._chapterIdx}</span>
             ${q.type === "cloze" ? `<span class="tag tag-mode">${modeName}</span>` : ""}
           </div>

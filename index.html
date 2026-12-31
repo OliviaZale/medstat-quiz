@@ -75,6 +75,8 @@
 
         <div class="special-nav">
           <button class="nav-special active" data-view="all" id="nav-all-btn">📚 本库全部题目</button>
+          <button class="nav-special nav-mock-only" data-view="sasimg" id="nav-sasimg-btn" style="display:none;">📘 课本原例题（SAS原图） <span class="badge" id="badge-sasimg">0</span></button>
+          <button class="nav-special nav-mock-only" data-view="mustshort" id="nav-mustshort-btn" style="display:none;">🔴 必考简答专练 <span class="badge" id="badge-mustshort">0</span></button>
           <button class="nav-special" data-view="quick" id="nav-quick-btn">⚡ 随机快刷（做一题出一解）</button>
           <button class="nav-special" data-view="random" id="nav-random-btn">🎲 随机抽题 20 道</button>
           <button class="nav-special" data-view="wrong">❌ 本库错题本 <span class="badge" id="badge-wrong">0</span></button>
@@ -107,9 +109,9 @@
               <button class="filter-chip active" data-type="all">全部题型</button>
               <button class="filter-chip" data-type="judge">判断题</button>
               <button class="filter-chip" data-type="mcq">选择题</button>
-              <button class="filter-chip" data-type="short">简答题</button>
-              <button class="filter-chip" data-type="calc">计算分析（SAS读图）</button>
-              <button class="filter-chip chip-sas-img" data-type="sasimg" id="chip-sasimg">📊 SAS 读图专练</button>
+              <button class="filter-chip" data-type="short" id="chip-short">简答题</button>
+              <button class="filter-chip" data-type="calc" id="chip-calc">计算分析（SAS读图）</button>
+              <button class="filter-chip chip-sas-img" data-type="sasimg" id="chip-sasimg">📘 课本原例题（SAS原图）</button>
               <button class="filter-chip" data-type="concept">概念/名词</button>
               <button class="filter-chip" data-type="sas">SAS编程</button>
             </div>

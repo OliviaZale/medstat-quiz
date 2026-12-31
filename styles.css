@@ -1157,3 +1157,52 @@ body.dark .sas-ods-table td.sas-ods-key {
   .sas-ods-table th, .sas-ods-table td { padding: 5px 8px; }
   .sas-ods-pre, .sas-log-body { font-size: 12px; padding: 8px 10px; }
 }
+
+/* ==================== 侧边栏与题卡显眼必考/课本原例题标识 ==================== */
+.chapter-exam-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px 0 3px;
+}
+.pill-short {
+  background: rgba(220, 38, 38, 0.12) !important;
+  color: #dc2626 !important;
+  border: 1px solid rgba(220, 38, 38, 0.28);
+  font-weight: 700;
+}
+.pill-calc {
+  background: rgba(37, 99, 235, 0.12) !important;
+  color: #2563eb !important;
+  border: 1px solid rgba(37, 99, 235, 0.28);
+  font-weight: 700;
+}
+.pill-orig {
+  background: rgba(13, 148, 136, 0.12) !important;
+  color: #0f766e !important;
+  border: 1px solid rgba(13, 148, 136, 0.28);
+  font-weight: 700;
+}
+.pill-mcq-only {
+  background: var(--surface-alt) !important;
+  color: var(--text-muted) !important;
+  border: 1px solid var(--border);
+  font-weight: 500;
+}
+body.dark .pill-short { color: #fca5a5 !important; background: rgba(239, 68, 68, 0.2) !important; }
+body.dark .pill-calc { color: #93c5fd !important; background: rgba(59, 130, 246, 0.2) !important; }
+body.dark .pill-orig { color: #5eead4 !important; background: rgba(20, 184, 166, 0.2) !important; }
+
+.tag-must-short {
+  background: #dc2626 !important;
+  color: #ffffff !important;
+  font-weight: 700;
+}
+.tag-orig-ex {
+  background: #0f766e !important;
+  color: #ffffff !important;
+  font-weight: 700;
+}
+.nav-mock-only {
+  font-weight: 700;
+}
