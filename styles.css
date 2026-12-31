@@ -1417,3 +1417,43 @@ body.dark .pill-orig { color: #5eead4 !important; background: rgba(20, 184, 166,
 .nav-mock-only {
   font-weight: 700;
 }
+
+/* ==================== 字母与大小关系速查卡 ==================== */
+.sym-glossary-box,
+.guide-symbols {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(14, 165, 233, 0.07);
+  border: 1px solid rgba(14, 165, 233, 0.24);
+  font-size: 0.9em;
+  line-height: 1.55;
+}
+.sym-glossary-title,
+.guide-symbols-title {
+  font-weight: 700;
+  color: #0369a1;
+  margin-bottom: 5px;
+  font-size: 0.94em;
+}
+.sym-glossary-list,
+.guide-symbols ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.sym-glossary-list li,
+.guide-symbols li {
+  margin: 3px 0;
+}
+.sym-key {
+  color: var(--primary);
+}
+body.dark .sym-glossary-box,
+body.dark .guide-symbols {
+  background: rgba(56, 189, 248, 0.1);
+  border-color: rgba(56, 189, 248, 0.28);
+}
+body.dark .sym-glossary-title,
+body.dark .guide-symbols-title {
+  color: #7dd3fc;
+}

@@ -839,9 +839,13 @@
     let html = "";
     if (isChapter && (chNote || guide)) {
       const title = chNote?.title || `第 ${currentView} 章 核心知识点`;
+      const symHtml = guide?.symbols?.length
+        ? `<div class="guide-symbols"><div class="guide-symbols-title">🔤 本章字母与大小判读速查</div><ul>${guide.symbols.map((s) => `<li>${highlightKeyTerms(escapeHtml(s))}</li>`).join("")}</ul></div>`
+        : "";
       const guideBanner = guide
         ? `<div class="guide-oneliner">🗣️ 一句话说人话：${escapeHtml(guide.oneliner)}</div>
-           <div class="guide-mnemonic">⚡ 考场秒杀口诀：${escapeHtml(guide.mnemonic)}</div>`
+           <div class="guide-mnemonic">⚡ 考场秒杀口诀：${escapeHtml(guide.mnemonic)}</div>
+           ${symHtml}`
         : "";
       const bodyHtml = chNote ? renderNotesMarkdown(chNote.content) : "";
       html = `
@@ -1415,7 +1419,113 @@
       .replace(/(【[^】]+】)/g, `<span class="ana-badge">$1</span>`);
   }
 
-  function renderStructuredAnalysis(rawText, chapterId) {
+  const SYMBOL_GLOSSARY = [
+    {
+      re: /Shapiro-Wilk|\bW\s*=|Pr\s*<\s*W|W\s*检验/i,
+      sym: "W（Shapiro-Wilk）",
+      desc: "小样本（n < 50）正态性检验统计量，越接近 1 越像正态分布。"
+    },
+    {
+      re: /Kolmogorov-Smirnov|\bD\s*=|Pr\s*>\s*D|K-S|D\s*检验/i,
+      sym: "D（K-S 检验）",
+      desc: "大样本（n ≥ 50）正态性检验统计量，越接近 0 越像正态分布。"
+    },
+    {
+      re: /0\.10|正态性|方差齐性|Levene|Folded\s*F/i,
+      sym: "P 与 α=0.10（前提检验）",
+      desc: "P 是“满足正态/方差齐”时出现当前数据的概率。P > 0.10 → 不拒绝 H₀ → 满足正态/方差齐；P ≤ 0.10 → 不满足（改非参数或 t'）。"
+    },
+    {
+      re: /0\.05|拒绝\s*H|不拒绝\s*H|统计学意义|Pr\s*>=?\s*\||Pr\s*>\s*(?:F|ChiSq|Chi-Square)/i,
+      sym: "P 与 α=0.05（正式比较）",
+      desc: "P 是“原本没差别（H₀ 成立）”时抽到当前结果的概率。P ≤ 0.05 → 拒绝 H₀ → 差异有统计学意义；P > 0.05 → 差异无统计学意义。"
+    },
+    {
+      re: /Student's\s*t|\bt'?\s*=|Pooled|Satterthwaite/i,
+      sym: "t / t' 与 DF（ν）",
+      desc: "t = 均数差 ÷ 标准误（绝对值越大差距越明显）；DF/ν 是自由度。方差齐看 Pooled，不齐看 Satterthwaite（t'）。"
+    },
+    {
+      re: /Signed\s*Rank|\bS\s*=\s*\d/i,
+      sym: "S（Signed Rank）",
+      desc: "配对差值不正态时的备选——Wilcoxon 符号秩统计量，配对正态看 Student's t，不正态看 S。"
+    },
+    {
+      re: /Wilcoxon Two-Sample|Mann-Whitney|Two-Sided Pr\s*>\s*\|Z\|/i,
+      sym: "T / Z（Wilcoxon）",
+      desc: "两独立样本非参数秩和检验：T 为秩和，Z 为正态近似值，结论看双侧 P（Two-Sided Pr > |Z|）。"
+    },
+    {
+      re: /Folded\s*F|Levene|\bF\s*=|F\s*Value|ANOVA|方差分析/i,
+      sym: "F 值（方差之比）",
+      desc: "前提检查（Folded F / Levene）：P > 0.10 说明方差齐；正式 ANOVA：F = 组间均方/组内均方，P ≤ 0.05 说明各组均数不全相等。"
+    },
+    {
+      re: /χ²|Chi-Square|卡方|Fisher|理论频数/i,
+      sym: "χ²（卡方）与 T",
+      desc: "比较实际人数 A 与理论人数 T 的偏离程度，χ² 越大率越可能不同；N < 40 或 T < 1 直接看 Fisher 精确 P 值。"
+    },
+    {
+      re: /McNemar|Kappa|κ\s*=/i,
+      sym: "McNemar vs Kappa（κ）",
+      desc: "配对四格表专用：McNemar 比两法检出率有无差异（看 b、c）；Kappa 评两法一致性（>0.75 极好，0.4–0.75 中等，<0.4 差）。"
+    },
+    {
+      re: /Standardized|偏回归|b'|\bR²|R-Square|Adj R-Sq|VIF|条件指数/i,
+      sym: "b / b' / R² / VIF",
+      desc: "b 为原始斜率（有单位）；|b'| 去除单位可直接比贡献大小；R² 为模型解释变异比例；VIF < 10 且条件指数 < 30 无严重共线性。"
+    },
+    {
+      re: /\bOR\b|Odds Ratio|Logistic|Hosmer/i,
+      sym: "OR 与 95% CI",
+      desc: "OR = exp(β)：>1 危险因素，<1 保护因素；95% CI 包含 1 则无统计学意义。H-L 拟合优度反着看：P > 0.05 才算拟合好。"
+    },
+    {
+      re: /\bHR\b|Hazard Ratio|Log-Rank|Quartile|中位生存/i,
+      sym: "HR / Log-Rank / 50%",
+      desc: "HR = exp(β)：>1 加速终点事件，<1 保护（95% CI 包 1 无意义）；50% 行为中位生存时间；Log-Rank 比两条生存曲线差异。"
+    },
+    {
+      re: /Ⅰ类错误|Ⅱ类错误|检验效能|1\s*[-−]\s*β/i,
+      sym: "α / β / 1−β",
+      desc: "α（Ⅰ类错误）= 没差说有差（冤枉好人）；β（Ⅱ类错误）= 有差没检出（放走坏人）；1−β = 检验效能（抓出真差异的能力）。"
+    },
+    {
+      re: /标准误|s_x̄|参考值范围|置信区间|CV\s*=|变异系数/i,
+      sym: "s vs s_x̄ / CV",
+      desc: "s（标准差）看个体波动（算参考值范围）；s_x̄ = s/√n（标准误）看均数抽样误差（算置信区间）；CV = s/x̄ 用来跨单位比变异。"
+    }
+  ];
+
+  function buildSymbolGlossaryHtml(q) {
+    if (!q) return "";
+    const corpus = [
+      q.stem || "",
+      q.formula || "",
+      q.analysis || "",
+      q.sasOutput || "",
+      q.template || ""
+    ].join("\n");
+    const hits = [];
+    for (const item of SYMBOL_GLOSSARY) {
+      if (item.re.test(corpus)) {
+        hits.push(item);
+        if (hits.length >= 5) break;
+      }
+    }
+    if (!hits.length) return "";
+    const rows = hits
+      .map((h) => `<li><strong class="sym-key">${escapeHtml(h.sym)}</strong>：${escapeHtml(h.desc)}</li>`)
+      .join("");
+    return `
+      <div class="sym-glossary-box">
+        <div class="sym-glossary-title">🔤 字母与大小关系速查（说人话）</div>
+        <ul class="sym-glossary-list">${rows}</ul>
+      </div>
+    `;
+  }
+
+  function renderStructuredAnalysis(rawText, chapterId, q = null) {
     const text = String(rawText || "").trim();
     const parts = [];
     if (text) {
@@ -1454,12 +1564,16 @@
     let guideHtml = "";
     if (guide) {
       const stepsHtml = (guide.steps || []).map((s) => `<li>${highlightKeyTerms(escapeHtml(s))}</li>`).join("");
+      const symHtml = (guide.symbols && guide.symbols.length)
+        ? `<div class="guide-symbols"><div class="guide-symbols-title">🔤 本章字母速查</div><ul>${guide.symbols.map((s) => `<li>${highlightKeyTerms(escapeHtml(s))}</li>`).join("")}</ul></div>`
+        : "";
       const pitHtml = (guide.pitfalls || []).map((p) => `<div>⚠️ ${highlightKeyTerms(escapeHtml(p))}</div>`).join("");
       guideHtml = `
         <details class="guide-details">
           <summary class="guide-summary"><span>🆘 还是没看懂？点我展开本章「说人话」保姆级速通卡</span><span>点击展开 ▾</span></summary>
           <div class="guide-body">
             <div class="guide-oneliner">🗣️ 说人话：${escapeHtml(guide.oneliner)}</div>
+            ${symHtml}
             <ul class="guide-steps">${stepsHtml}</ul>
             <div class="guide-mnemonic">⚡ ${escapeHtml(guide.mnemonic)}</div>
             ${pitHtml ? `<div class="guide-pitfalls">${pitHtml}</div>` : ""}
@@ -1467,7 +1581,8 @@
         </details>
       `;
     }
-    return `<div class="ana-blocks">${parts.join("")}</div>${guideHtml}`;
+    const symBoxHtml = buildSymbolGlossaryHtml(q);
+    return `<div class="ana-blocks">${parts.join("")}</div>${symBoxHtml}${guideHtml}`;
   }
 
   function renderMcqBody(q, rec, inClosedRunning = false) {
@@ -1493,7 +1608,7 @@
           <div class="result-banner ${ok ? "ok" : "bad"}">${ok ? "✅ 回答正确！" : `❌ 回答错误，你的选择：${rec.userAnswer}，正确答案：${q.answer}`}</div>
           <div class="analysis-box">
             <span class="section-lbl">💡 解析（为什么这么选）</span>
-            ${renderStructuredAnalysis(q.analysis, q._chapterId)}
+            ${renderStructuredAnalysis(q.analysis, q._chapterId, q)}
           </div>
         </div>
       `;
@@ -1527,7 +1642,7 @@
           <div class="result-banner ${ok ? "ok" : "bad"}">${ok ? "✅ 判断正确！" : `❌ 判断错误，正确答案：${q.answer ? "正确" : "错误"}`}</div>
           <div class="analysis-box">
             <span class="section-lbl">💡 解析（为什么这么判）</span>
-            ${renderStructuredAnalysis(q.analysis, q._chapterId)}
+            ${renderStructuredAnalysis(q.analysis, q._chapterId, q)}
           </div>
         </div>
       `;
@@ -1563,7 +1678,7 @@
           </div>
           <div class="analysis-box">
             <span class="section-lbl">💡 深度解析（为什么这么做）</span>
-            ${renderStructuredAnalysis(q.analysis, q._chapterId)}
+            ${renderStructuredAnalysis(q.analysis, q._chapterId, q)}
           </div>
         </div>
       `;
@@ -1591,7 +1706,7 @@
           </div>
           <div class="analysis-box">
             <span class="section-lbl">💡 深度解析（为什么这么做）</span>
-            ${renderStructuredAnalysis(q.analysis, q._chapterId)}
+            ${renderStructuredAnalysis(q.analysis, q._chapterId, q)}
           </div>
           <div class="self-grade-row">
             <button id="btn-self-ok" class="ok-btn">✅ 我做对了 / 已掌握</button>
@@ -1662,7 +1777,7 @@
           </div>
           <div class="analysis-box">
             <span class="section-lbl">💡 深度解析（为什么这么做）</span>
-            ${renderStructuredAnalysis(q.analysis, q._chapterId)}
+            ${renderStructuredAnalysis(q.analysis, q._chapterId, q)}
           </div>
         </div>
       `;
