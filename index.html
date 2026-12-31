@@ -162,6 +162,23 @@
     </div>
   </div>
 
+  <!-- 滚动浏览选项/答案时的悬浮题干窗口（自动出现，可展开/收起） -->
+  <div id="sticky-stem-dock" class="sticky-stem-dock hidden" aria-label="当前题干悬浮预览">
+    <div class="sticky-stem-bar">
+      <span class="sticky-stem-badge">📌 题干</span>
+      <div id="sticky-stem-preview" class="sticky-stem-preview" title="点击展开完整题干"></div>
+      <div class="sticky-stem-actions">
+        <button id="btn-sticky-sas" class="sticky-stem-btn sticky-sas-btn hidden" type="button" title="直接全屏查看本题 SAS 原图">📊 原图</button>
+        <button id="btn-sticky-toggle" class="sticky-stem-btn" type="button">▾ 展开</button>
+        <button id="btn-sticky-close" class="sticky-stem-close" type="button" title="本题暂时隐藏悬浮题干">✕</button>
+      </div>
+    </div>
+    <div id="sticky-stem-full" class="sticky-stem-full hidden">
+      <div id="sticky-stem-body" class="sticky-stem-body"></div>
+      <div id="sticky-stem-thumbs" class="sticky-stem-thumbs hidden"></div>
+    </div>
+  </div>
+
   <!-- 答题卡弹窗 -->
   <div id="sheet-modal" class="modal hidden">
     <div class="modal-card modal-lg">

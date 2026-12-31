@@ -1405,6 +1405,7 @@
     `;
 
     bindQuestionEvents(q, rec);
+    updateStickyStemContent(q);
   }
 
   // 将解析文本智能拆分成“一句话秒懂 / 手把手步骤 / 选项排雷 / 避坑提醒”清晰卡片，告别一大坨文字墙
@@ -2495,6 +2496,121 @@
       const idx = parseInt(e.key, 10) - 1;
       const btns = document.querySelectorAll(".opt-btn:not(:disabled)");
       if (btns[idx]) btns[idx].click();
+    }
+  });
+
+  // ==================== 悬浮题干预览窗口（看选项/答案时自动出现，可展开/收起） ====================
+  let stickyStemDismissed = false;
+  let stickyStemExpanded = false;
+  let stickyStemCurQ = null;
+  let stickyStemRaf = 0;
+
+  function setStickyStemExpanded(expanded) {
+    stickyStemExpanded = !!expanded;
+    const full = $("sticky-stem-full");
+    const btn = $("btn-sticky-toggle");
+    if (full) full.classList.toggle("hidden", !stickyStemExpanded);
+    if (btn) btn.textContent = stickyStemExpanded ? "▴ 收起" : "▾ 展开";
+  }
+
+  function updateStickyStemContent(q) {
+    stickyStemCurQ = q || null;
+    stickyStemDismissed = false;
+    setStickyStemExpanded(false);
+    const dock = $("sticky-stem-dock");
+    if (!dock) return;
+    if (!q || !q.stem) {
+      dock.classList.add("hidden");
+      return;
+    }
+    const plain = String(q.stem || "").replace(/\*\*([^*]+)\*\*/g, "$1").replace(/`([^`]+)`/g, "$1").replace(/\s+/g, " ").trim();
+    const preview = $("sticky-stem-preview");
+    const body = $("sticky-stem-body");
+    const sasBtn = $("btn-sticky-sas");
+    const thumbs = $("sticky-stem-thumbs");
+    if (preview) preview.textContent = plain;
+    if (body) body.innerHTML = renderRichText(q.stem);
+
+    const imgs = Array.isArray(q.sasImages) ? q.sasImages.filter((im) => im && im.src) : [];
+    if (sasBtn) {
+      sasBtn.classList.toggle("hidden", imgs.length === 0);
+      sasBtn.textContent = imgs.length > 1 ? `📊 原图(${imgs.length})` : "📊 原图";
+    }
+    if (thumbs) {
+      if (imgs.length) {
+        thumbs.classList.remove("hidden");
+        thumbs.innerHTML = imgs.map((im, idx) => {
+          const cap = im.caption || `教材 SAS 原图 ${idx + 1}`;
+          return `<button type="button" class="sticky-thumb-chip" data-sas-src="${escapeHtml(im.src)}" data-sas-cap="${escapeHtml(cap)}">🔍 ${escapeHtml(cap)}</button>`;
+        }).join("");
+      } else {
+        thumbs.classList.add("hidden");
+        thumbs.innerHTML = "";
+      }
+    }
+    syncStickyStemDock();
+  }
+
+  function syncStickyStemDock() {
+    const dock = $("sticky-stem-dock");
+    if (!dock) return;
+    if (!stickyStemCurQ || stickyStemDismissed || isSasLightboxOpen() || (isClosedExamFinished() && examState.showReport)) {
+      dock.classList.add("hidden");
+      return;
+    }
+    const stemEl = document.querySelector("#question-stage .q-stem");
+    if (!stemEl) {
+      dock.classList.add("hidden");
+      return;
+    }
+    const topbarH = document.querySelector(".topbar")?.offsetHeight || 56;
+    const stemRect = stemEl.getBoundingClientRect();
+    // 只有当原题干滚出顶部视线后才浮现，滚回顶部自动隐藏不遮挡
+    if (stemRect.bottom < topbarH + 4) {
+      const mainEl = document.querySelector(".main-area");
+      const isMobile = window.innerWidth <= 900;
+      if (isMobile || !mainEl) {
+        dock.style.top = (topbarH + 4) + "px";
+        dock.style.left = "8px";
+        dock.style.width = "calc(100vw - 16px)";
+      } else {
+        const mr = mainEl.getBoundingClientRect();
+        dock.style.top = (topbarH + 6) + "px";
+        dock.style.left = Math.round(mr.left + 16) + "px";
+        dock.style.width = Math.max(320, Math.round(mr.width - 32)) + "px";
+      }
+      dock.classList.remove("hidden");
+    } else {
+      dock.classList.add("hidden");
+      if (stickyStemExpanded) setStickyStemExpanded(false);
+    }
+  }
+
+  function scheduleStickyStemSync() {
+    if (stickyStemRaf) return;
+    stickyStemRaf = requestAnimationFrame(() => {
+      stickyStemRaf = 0;
+      syncStickyStemDock();
+    });
+  }
+  window.addEventListener("scroll", scheduleStickyStemSync, { passive: true });
+  window.addEventListener("resize", scheduleStickyStemSync, { passive: true });
+
+  $("btn-sticky-toggle")?.addEventListener("click", () => setStickyStemExpanded(!stickyStemExpanded));
+  $("sticky-stem-preview")?.addEventListener("click", () => setStickyStemExpanded(!stickyStemExpanded));
+  $("btn-sticky-close")?.addEventListener("click", () => {
+    stickyStemDismissed = true;
+    setStickyStemExpanded(false);
+    $("sticky-stem-dock")?.classList.add("hidden");
+  });
+  $("btn-sticky-sas")?.addEventListener("click", () => {
+    const imgs = Array.isArray(stickyStemCurQ?.sasImages) ? stickyStemCurQ.sasImages.filter((im) => im && im.src) : [];
+    if (imgs.length) openSasLightbox(imgs[0].src, imgs[0].caption || "教材 SAS 输出原图");
+  });
+  $("sticky-stem-thumbs")?.addEventListener("click", (e) => {
+    const chip = e.target.closest?.(".sticky-thumb-chip");
+    if (chip && chip.dataset.sasSrc) {
+      openSasLightbox(chip.dataset.sasSrc, chip.dataset.sasCap || "教材 SAS 输出原图");
     }
   });
 
