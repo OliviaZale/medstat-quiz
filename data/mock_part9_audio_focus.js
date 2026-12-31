@@ -417,6 +417,233 @@
   ]);
 
   // ==================== 自动追加「🔴 老师考前口头划重点」到 window.STUDY_NOTES.chapters ====================
+  // ==================== 补充：防改卷高频教材原例题（SAS原图）+ 样本量影响方向必考简答 ====================
+  appendToMockChapter(6, "第六章 实验研究设计", "样本含量估算影响因素及变化方向", [
+    {
+      id: "aud-ch6-s1",
+      type: "cloze",
+      mustExamShort: true,
+      category: "🔴 必考简答题（老师点名·样本含量）",
+      stem: "【老师录音点名 · 样本含量估算高频追问（第 6、7 章）】请简述实验研究与调查研究中，决定样本含量估算的主要参数，并分别说明当检验水准 α 减小、检验效能 1-β 增大、容许误差 δ 减小、总体标准差 σ 增大以及双侧检验改单侧检验时，所需样本含量 n 将如何变化？",
+      formula: "样本含量核心变化口诀：要求越严（α↓、β↓ 即 1-β↑、δ↓）、变异越大（σ↑）、双侧检验 → 所需样本量 n 越大",
+      template: "1. 检验水准 α 越小（如 0.05 → 0.01），所需样本量 n 越 {{0}}。\n2. Ⅱ类错误 β 越小（即检验效能 1 − β 越大，如 0.80 → 0.90），所需样本量 n 越 {{1}}。\n3. 容许误差或期望检出的最小差值 δ 越小，所需样本量 n 越 {{2}}。\n4. 总体变异度（标准差 σ）越大，所需样本量 n 越 {{3}}。\n5. 其他条件相同时，双侧检验所需样本量 {{4}} 单侧检验（故双侧改单侧时 n 减小）。",
+      blanks: [
+        { label: "α减小→n", answer: "大", accept: ["大", "增大", "增加", "多"], hint: "要求更严格" },
+        { label: "1-β增大→n", answer: "大", accept: ["大", "增大", "增加", "多"], hint: "把握度更高" },
+        { label: "δ减小→n", answer: "大", accept: ["大", "增大", "增加", "多"], hint: "差值越细微" },
+        { label: "σ增大→n", answer: "大", accept: ["大", "增大", "增加", "多"], hint: "个体差异越大" },
+        { label: "双侧vs单侧", answer: "大于", accept: ["大于", "多于", "高于", ">"], hint: "大于/小于" }
+      ],
+      analysis: "【一句话秒懂】“精度要求越高（α小、β小、δ小）、个体越杂（σ大）、双侧检验”，就需要越多的样本量 n！\n【手把手拆解】第 6 章（实验研究样本含量，P98）与第 7 章（调查研究样本含量，P137）均为老师开篇明确点名的简答题重点：\n① 检验水准 α：α 越小（允许犯第Ⅰ类错误概率越小），u_α 越大，n 越大；\n② 检验效能 1 − β：1 − β 越大（即 β 越小），u_β 越大，n 越大；\n③ 容许误差/差值 δ：δ 越小（要求检出更细微的差异），分母 δ² 越小，n 越大；\n④ 总体变异 σ（或总体率 π 越接近 0.5）：变异越大，n 越大；\n⑤ 单双侧检验：同等条件下双侧检验 u_{α/2} > u_α，故双侧所需样本量大于单侧；\n⑥ 实际工作中还需在估算值基础上考虑 10%–20% 的失访率/无应答率。"
+    }
+  ]);
+
+  appendToMockChapter(9, "第九章 两组数值变量资料均数比较的 t 检验", "教材 P181–182 成组 t 检验与 t' 检验 SAS 原图", [
+    {
+      id: "aud-ch9-c2",
+      type: "cloze",
+      category: "教材原例题（SAS原图）",
+      stem: "【教材原例题 · 例 9-4（P181，成组 t 检验 · 方差齐）】某研究者随机抽取正常血压人群 10 人与高血压人群 10 人，测定其血尿酸水平（已知两组资料均服从正态分布），拟检验高血压人群的血尿酸总体均数是否高于正常血压人群（单侧检验，α = 0.05）。请根据下方教材 P181 真实 SAS `PROC TTEST` 输出原图完成规范统计推断。",
+      sasImages: [
+        { src: "images/sas/ch09_p181_indep_t.png", caption: "教材 P181 · 例 9-4 完全随机设计成组 t 检验（方差齐性 + Pooled）SAS 原图" }
+      ],
+      sasOutput:
+        "Method         Variances   DF      t Value   Pr > |t|\n" +
+        "Pooled         Equal       18        -2.54     0.0206\n" +
+        "Satterthwaite  Unequal  16.59        -2.54     0.0215\n\n" +
+        "Equality of Variances:\n" +
+        "Method     Num DF  Den DF  F Value  Pr > F\n" +
+        "Folded F        9       9     1.82  0.3843",
+      formula: "成组 t 检验三步法：① 两组正态性（α=0.10）→ ② 方差齐性检验 Folded F（α=0.10）：P>0.10 读 Pooled（ν=n₁+n₂-2），P≤0.10 读 Satterthwaite（t' 检验）→ ③ 单侧检验 P = 双侧 P / 2",
+      template: "1. 方差齐性检验：由 `Equality of Variances` 表（`Folded F`）得 F = {{0}}，P = {{1}} > 0.10，按 α = 0.10 水准认为两总体方差 {{2}}。\n2. 均数比较：方差齐应读取 {{3}} 行，自由度 ν = {{4}}，t = {{5}}，双侧 P = {{6}}；本例为单侧检验，单侧 P = 0.0206 / 2 = {{7}} < 0.05，按 α = 0.05 水准拒绝 H₀，认为高血压人群血尿酸水平高于正常血压人群。",
+      blanks: [
+        { label: "方差齐性F", answer: "1.82", accept: ["1.82"], tol: 0.01, hint: "Folded F" },
+        { label: "方差齐性P", answer: "0.3843", accept: ["0.3843"], tol: 0.001, hint: "Pr > F" },
+        { label: "方差结论", answer: "齐", accept: ["齐", "相等", "齐性"], hint: "齐/不齐" },
+        { label: "选用行", answer: "Pooled", accept: ["Pooled", "pooled", "Equal"], hint: "方差齐读哪行" },
+        { label: "自由度DF", answer: "18", accept: ["18"], tol: 0.01, hint: "n1+n2-2" },
+        { label: "t值", answer: "-2.54", accept: ["-2.54", "2.54"], tol: 0.02, hint: "t Value" },
+        { label: "双侧P值", answer: "0.0206", accept: ["0.0206"], tol: 0.001, hint: "Pooled Pr>|t|" },
+        { label: "单侧P值", answer: "0.0103", accept: ["0.0103", "0.010"], tol: 0.001, hint: "双侧P除以2" }
+      ],
+      analysis: "【一句话秒懂】成组 t 检验先看 `Folded F` 判方差齐性（水准 α=0.10）：`P = 0.3843 > 0.10` 方差齐 → 读 `Pooled` 行（`DF = 18, t = -2.54, 双侧 P = 0.0206`）！\n【教材勘误提醒】教材 P181 文字解说处有两处印刷笔误（把 0.0206 误抄成 0.0215 且把 0.0215/2 误算成 0.107），考场严格以 SAS 表格 `Pooled` 行 `0.0206` 为准，单侧 `P = 0.0206 / 2 = 0.0103 < 0.05`。"
+    },
+    {
+      id: "aud-ch9-c3",
+      type: "cloze",
+      category: "教材原例题（SAS原图）",
+      stem: "【教材原例题 · 例 9-6（P182，成组 t' 检验 · 方差不齐）】某实验采用完全随机设计比较两组受试对象（n₁ = 8，n₂ = 8，均服从正态分布）某项定量指标的总体均数有无差异（双侧 α = 0.05）。请根据下方教材 P182 真实 SAS `PROC TTEST` 输出原图完成规范统计推断。",
+      sasImages: [
+        { src: "images/sas/ch09_p182_tprime.png", caption: "教材 P182 · 例 9-6 完全随机设计 t' 检验（方差不齐 · Satterthwaite）SAS 原图" }
+      ],
+      sasOutput:
+        "Method         Variances   DF      t Value   Pr > |t|\n" +
+        "Pooled         Equal       14        -4.98     0.0002\n" +
+        "Satterthwaite  Unequal  8.8636       -4.98     0.0008\n\n" +
+        "Equality of Variances:\n" +
+        "Method     Num DF  Den DF  F Value  Pr > F\n" +
+        "Folded F        7       7     7.38  0.0172",
+      formula: "方差不齐（Folded F 的 P ≤ 0.10）→ 改用 Satterthwaite 近似 t' 检验（校正自由度 DF 为小数，切忌再读 Pooled 行！）",
+      template: "1. 方差齐性检验：由 `Folded F` 表得 F = {{0}}，P = {{1}} ≤ 0.10，按 α = 0.10 水准拒绝 H₀，认为两总体方差 {{2}}。\n2. 均数比较：方差不齐应选用 {{3}} 法（t' 检验），校正自由度 DF = {{4}}，t' = {{5}}，P = {{6}} < 0.05，按 α = 0.05 水准拒绝 H₀，认为两组总体均数差异有统计学意义。",
+      blanks: [
+        { label: "方差齐性F", answer: "7.38", accept: ["7.38"], tol: 0.01, hint: "Folded F" },
+        { label: "方差齐性P", answer: "0.0172", accept: ["0.0172"], tol: 0.001, hint: "Pr > F" },
+        { label: "方差结论", answer: "不齐", accept: ["不齐", "不相等", "不齐性"], hint: "齐/不齐" },
+        { label: "选用方法", answer: "Satterthwaite", accept: ["Satterthwaite", "satterthwaite", "Unequal", "t'检验"], hint: "方差不齐读哪行" },
+        { label: "校正DF", answer: "8.8636", accept: ["8.8636", "8.86"], tol: 0.01, hint: "Satterthwaite DF" },
+        { label: "t'值", answer: "-4.98", accept: ["-4.98", "4.98"], tol: 0.02, hint: "t Value" },
+        { label: "P值", answer: "0.0008", accept: ["0.0008"], tol: 0.0002, hint: "Satterthwaite Pr>|t|" }
+      ],
+      analysis: "【一句话秒懂】`Folded F = 7.38, P = 0.0172 < 0.10` → 方差不齐！立刻放弃 `Pooled`（P=0.0002），改读 `Satterthwaite` 行（`DF = 8.8636, t' = -4.98, P = 0.0008 < 0.05`）！\n【高频坑点】当 `n₁ = n₂` 时 `Pooled` 和 `Satterthwaite` 的 t 值虽然相等（均为 -4.98），但校正自由度不同（14 vs 8.8636），因此对应的 P 值不同（0.0002 vs 0.0008），读错行直接扣分！"
+    }
+  ]);
+
+  appendToMockChapter(10, "第十章 多组样本均数比较的方差分析", "教材 P203–204 多重比较（SNK / Dunnett）与随机区组 ANOVA 原图", [
+    {
+      id: "aud-ch10-c2",
+      type: "cloze",
+      category: "教材原例题（SAS原图）",
+      stem: "【教材原例题 · 例 10-1 多重比较（P203–204，SNK-q & Dunnett-t）】承接例 10-1（胃黏膜细胞 DNA 含量四组比较：组 1 = 正常人，组 2 = 浅表性胃炎，组 3 = 萎缩性胃炎，组 4 = 胃癌），整体单因素 ANOVA 得出 P < 0.0001 后，进一步用 SAS 运行 SNK 检验（全面两两比较）与 Dunnett 检验（以组 1 正常人为对照）。请根据下方两张教材真实 SAS 输出原图作答。",
+      sasImages: [
+        { src: "images/sas/ch10_p203_snk.png", caption: "教材 P203 · 例 10-1 SNK 多重比较（SNK Grouping 竖线字母表）SAS 原图" },
+        { src: "images/sas/ch10_p204_dunnett.png", caption: "教材 P204 · 例 10-1 Dunnett 检验（以组 1 为对照，95% CI 与 *** 标记）SAS 原图" }
+      ],
+      sasOutput:
+        "【教材 P203 SNK Grouping】\n" +
+        "Means with the same letter are not significantly different.\n" +
+        "SNK Grouping   Mean     N   group\n" +
+        "    A         21.833    9     3\n" +
+        "    A         21.833   12     4\n" +
+        "    B         14.378    9     2\n" +
+        "    B         11.757    7     1\n\n" +
+        "【教材 P204 Dunnett's t Tests (对照组=1)】\n" +
+        "group Comparison   Difference Between Means   Simultaneous 95% Confidence Limits\n" +
+        "     3 - 1                 10.076                 5.284      14.868  ***\n" +
+        "     4 - 1                 10.076                 5.554      14.599  ***\n" +
+        "     2 - 1                  2.621                -2.171       7.413",
+      formula: "SNK 判读铁律：相同字母无统计学差异，不同字母有统计学差异；Dunnett 判读铁律：差值 95% CI 不包含 0（且标 ***）有差异，包含 0 无差异",
+      template: "1. SNK-q 检验（P203）：组 3 与组 4 均标有字母 {{0}}，说明萎缩性胃炎与胃癌两组均数差异 {{1}} 统计学意义；组 2 与组 1 均标有字母 {{2}}，说明浅表性胃炎与正常人差异无统计学意义；而组 3、4（A）与组 2、1（B）字母不同，差异均有统计学意义。\n2. Dunnett-t 检验（P204，以组 1 为对照）：组 3 与组 1 均数差值为 {{3}}，95% CI 为 (5.284, 14.868) 且标有 `***`，差异有统计学意义；组 2 与组 1 均数差值的 95% CI 为 ({{4}}, {{5}})，因区间包含 {{6}}（未标 `***`），故差异无统计学意义。",
+      blanks: [
+        { label: "组3与4字母", answer: "A", accept: ["A", "a"], hint: "SNK Grouping" },
+        { label: "同字母结论", answer: "无", accept: ["无", "没有"], hint: "有/无" },
+        { label: "组2与1字母", answer: "B", accept: ["B", "b"], hint: "SNK Grouping" },
+        { label: "3-1均数差", answer: "10.076", accept: ["10.076"], tol: 0.01, hint: "Difference Between Means" },
+        { label: "2-1下限", answer: "-2.171", accept: ["-2.171"], tol: 0.01, hint: "95% CI 下限" },
+        { label: "2-1上限", answer: "7.413", accept: ["7.413"], tol: 0.01, hint: "95% CI 上限" },
+        { label: "包含数值", answer: "0", accept: ["0"], tol: 0.01, hint: "差值区间看是否含几" }
+      ],
+      analysis: "【一句话秒懂】SNK 认“同字母无差异、异字母有差异”；Dunnett 认“95% CI 不跨 0 且带 `***` 有差异”！\n【手把手拆解】① SNK 竖线表清晰分成 A（组 3、组 4）和 B（组 2、组 1）两大阵营；② Dunnett 专门用于“多个实验组分别与同一个对照组比较”，`3-1`、`4-1` 均标 `***`（不含 0），而 `2-1` 的 95% CI `(-2.171, 7.413)` 跨过 0，无统计学意义。"
+    },
+    {
+      id: "aud-ch10-c3",
+      type: "cloze",
+      category: "教材原例题（SAS原图）",
+      stem: "【教材原例题 · 例 10-2（P203，随机区组设计方差分析）】某实验采用随机区组设计（8 个配伍区组，3 种处理方法 A、B、C），拟同时分析区组因素（`block`）与处理因素（`treat`）对实验效应的影响。请根据下方教材 P203 真实 SAS `PROC ANOVA` 输出原图完成规范统计推断。",
+      sasImages: [
+        { src: "images/sas/ch10_p203_rcbd.png", caption: "教材 P203 · 例 10-2 随机区组设计方差分析（block 与 treat）SAS 原图" }
+      ],
+      sasOutput:
+        "R-Square = 0.950689, Coeff Var = 1.866073, Root MSE = 0.101755, x Mean = 5.452917\n" +
+        "Source   DF    Anova SS    Mean Square   F Value   Pr > F\n" +
+        "block     7   2.17202917    0.31028988     29.97   <.0001\n" +
+        "treat     2   0.62270833    0.31135417     30.07   <.0001",
+      formula: "随机区组设计变异分解：SS总 = SS处理 + SS区组 + SS误差；ν区组 = b - 1，ν处理 = k - 1，ν误差 = (b - 1)(k - 1)",
+      template: "1. 区组因素（`block`）：自由度 DF = {{0}}（即共 8 个区组），F = {{1}}，P = {{2}} < 0.05，说明不同区组间差异有统计学意义，采用随机区组设计有效降低了误差。\n2. 处理因素（`treat`）：自由度 DF = {{3}}（即共 3 个处理组），F = {{4}}，P = {{5}} < 0.05，按 α = 0.05 水准拒绝 H₀，认为 3 种处理方法的总体均数不全相等（需进一步做两两比较）。",
+      blanks: [
+        { label: "区组DF", answer: "7", accept: ["7"], tol: 0.01, hint: "block DF" },
+        { label: "区组F值", answer: "29.97", accept: ["29.97"], tol: 0.02, hint: "block F Value" },
+        { label: "区组P值", answer: "<.0001", accept: ["<.0001", "<0.0001", "0.0001"], hint: "block Pr > F" },
+        { label: "处理DF", answer: "2", accept: ["2"], tol: 0.01, hint: "treat DF" },
+        { label: "处理F值", answer: "30.07", accept: ["30.07"], tol: 0.02, hint: "treat F Value" },
+        { label: "处理P值", answer: "<.0001", accept: ["<.0001", "<0.0001", "0.0001"], hint: "treat Pr > F" }
+      ],
+      analysis: "【一句话秒懂】随机区组 ANOVA 输出表里同时给 `block`（区组）和 `treat`（处理）两行，先看区组是否有效（F=29.97, P<.0001），再看处理效应是否有统计学意义（F=30.07, P<.0001）！\n【手把手拆解】由 `DF_block = b − 1 = 7` 可反推出区组数 b = 8；由 `DF_treat = k − 1 = 2` 可反推出处理组数 k = 3；误差自由度 `ν误差 = 7 × 2 = 14`。若需用 B、C 法与对照 A 法比较，在 SAS `proc anova` 中加 `means treat / dunnett('1');` 即可。"
+    }
+  ]);
+
+  appendToMockChapter(12, "第十二章 分类变量资料的统计学推断", "教材 P249–252 四格表卡方、连续性校正、Fisher 确切概率与 R×C 卡方原图", [
+    {
+      id: "aud-ch12-c2",
+      type: "cloze",
+      category: "教材原例题（SAS原图）",
+      stem: "【教材原例题 · 例 12-1（P249）& 例 12-2（P250）完全随机四格表卡方 vs 连续性校正】\n① **例 12-1**：完全随机设计 2×2 四格表（频数 28、12、14、26，总例数 n = 80 ≥ 40，各格理论频数均 T ≥ 5）；\n② **例 12-2**：完全随机设计 2×2 四格表（频数 8、8、5、25，总例数 n = 46 ≥ 40，但有 1 个格子理论频数 1 ≤ T < 5，SAS 输出底部出现 `WARNING`）。\n请根据下方两张教材真实 SAS `PROC FREQ` 输出原图完成规范统计推断。",
+      sasImages: [
+        { src: "images/sas/ch12_p249_chisq_std.png", caption: "教材 P249 · 例 12-1 完全随机四格表卡方（n≥40, T≥5 → 读 Chi-Square）SAS 原图" },
+        { src: "images/sas/ch12_p250_chisq_corr.png", caption: "教材 P250 · 例 12-2 四格表连续性校正（WARNING 提示 1≤T<5 → 读 Continuity Adj.）SAS 原图" }
+      ],
+      sasOutput:
+        "【例 12-1 (n=80, T≥5)】\n" +
+        "Chi-Square                  DF=1  Value=9.8246  Prob=0.0017\n" +
+        "Continuity Adj. Chi-Square  DF=1  Value=8.4712  Prob=0.0036\n\n" +
+        "【例 12-2 (n=46, 1≤T<5)】\n" +
+        "Chi-Square                  DF=1  Value=5.7187  Prob=0.0168\n" +
+        "Continuity Adj. Chi-Square  DF=1  Value=4.1928  Prob=0.0406\n" +
+        "WARNING: 25% of the cells have expected counts less than 5. Chi-Square may not be a valid test.",
+      formula: "四格表选行铁律：① n≥40 且全部 T≥5 → 读第一行 Chi-Square；② n≥40 且存在 1≤T<5（出现 WARNING）→ 读第三行 Continuity Adj. Chi-Square",
+      template: "1. 例 12-1（n = 80 ≥ 40 且所有 T ≥ 5）：应选用第一行普通 Pearson 卡方（`Chi-Square`），得 χ² = {{0}}，DF = 1，P = {{1}} < 0.05，拒绝 H₀。\n2. 例 12-2（n = 46 ≥ 40 且底部出现 `WARNING: 25% of the cells have expected counts less than 5`）：应选用 {{2}} 行（连续性校正卡方），得 χ²_c = {{3}}，DF = 1，P = {{4}} < 0.05，按 α = 0.05 水准拒绝 H₀。",
+      blanks: [
+        { label: "例12-1 χ²", answer: "9.8246", accept: ["9.8246", "9.82"], tol: 0.01, hint: "Chi-Square" },
+        { label: "例12-1 P", answer: "0.0017", accept: ["0.0017"], tol: 0.0005, hint: "Prob" },
+        { label: "例12-2选用行", answer: "Continuity Adj. Chi-Square", accept: ["Continuity Adj. Chi-Square", "Continuity Adj", "连续性校正"], hint: "表格第3行" },
+        { label: "例12-2 χ²c", answer: "4.1928", accept: ["4.1928", "4.19"], tol: 0.01, hint: "Continuity Adj. Value" },
+        { label: "例12-2 P", answer: "0.0406", accept: ["0.0406"], tol: 0.001, hint: "Continuity Adj. Prob" }
+      ],
+      analysis: "【一句话秒懂】看四格表 SAS 输出先扫一眼表底有没有 `WARNING: ... expected counts less than 5`！没有警告且 n≥40 读第一行 `Chi-Square`；有警告（1≤T<5 且 n≥40）必须改读第三行 `Continuity Adj. Chi-Square`！\n【避坑提醒】例 12-2 若错读第一行（5.7187, P=0.0168）会直接丢分，务必严格读连续性校正值 `4.1928, P = 0.0406`。"
+    },
+    {
+      id: "aud-ch12-c3",
+      type: "cloze",
+      category: "教材原例题（SAS原图）",
+      stem: "【教材原例题 · 例 12-3（P250，四格表 Fisher 确切概率法）】某完全随机设计 2×2 四格表资料频数为 4、14、1、17，总例数 Sample Size = 36。请判断应选用的统计方法，并根据下方教材 P250 真实 SAS `Fisher's Exact Test` 输出原图完成规范统计推断。",
+      sasImages: [
+        { src: "images/sas/ch12_p250_fisher.png", caption: "教材 P250 · 例 12-3 四格表 Fisher 确切概率法（Sample Size = 36 < 40）SAS 原图" }
+      ],
+      sasOutput:
+        "Fisher's Exact Test\n" +
+        "Cell (1,1) Frequency (F)        4\n" +
+        "Left-sided Pr <= F         0.9773\n" +
+        "Right-sided Pr >= F        0.1688\n" +
+        "Table Probability (P)      0.1461\n" +
+        "Two-sided Pr <= P          0.3377\n" +
+        "Sample Size = 36",
+      formula: "四格表当总例数 n < 40 或存在理论频数 T < 1 时 → 必须使用 Fisher 确切概率法（双侧读 Two-sided Pr <= P）",
+      template: "1. 方法选择：本例总例数 n = {{0}} < 40，不满足普通卡方及连续性校正条件，必须直接选用 {{1}} 法。\n2. 结果判读：表（1,1）格实际频数为 4，当前样本出现的概率 `Table Probability (P)` = {{2}}；双侧检验直接读取 `Two-sided Pr <= P` = {{3}} > 0.05，按 α = 0.05 水准 {{4}} H₀，尚不能认为两总体率存在统计学差异。",
+      blanks: [
+        { label: "总例数n", answer: "36", accept: ["36"], tol: 0.01, hint: "Sample Size" },
+        { label: "检验方法", answer: "Fisher确切概率", accept: ["Fisher确切概率", "Fisher精确检验", "Fisher", "确切概率法"], hint: "n < 40 用什么法" },
+        { label: "当前表概率", answer: "0.1461", accept: ["0.1461"], tol: 0.001, hint: "Table Probability" },
+        { label: "双侧P值", answer: "0.3377", accept: ["0.3377"], tol: 0.001, hint: "Two-sided Pr <= P" },
+        { label: "检验结论", answer: "不拒绝", accept: ["不拒绝", "不能拒绝"], hint: "拒绝/不拒绝" }
+      ],
+      analysis: "【一句话秒懂】`n = 36 < 40` → 直接看 `Fisher's Exact Test` 里的 **`Two-sided Pr <= P = 0.3377 > 0.05`**，千万别误把 `Table Probability (0.1461)` 当成最终 P 值！\n【避坑提醒】Fisher 确切概率法没有 χ² 统计量，直接输出概率 P 值，双侧检验认准最后一行 `Two-sided Pr <= P`。"
+    },
+    {
+      id: "aud-ch12-c4",
+      type: "cloze",
+      category: "教材原例题（SAS原图）",
+      stem: "【教材原例题 · 例 12-6（P252，完全随机设计 R×C 列联表卡方检验）】某研究采用完全随机设计比较 3 组样本的阳性率（3×2 列联表频数：22/38、9/51、5/55，总例数 Sample Size = 180）。请根据下方教材 P252 真实 SAS `PROC FREQ` 输出原图完成规范统计推断。",
+      sasImages: [
+        { src: "images/sas/ch12_p252_rxc.png", caption: "教材 P252 · 例 12-6 R×C（3×2）列联表卡方检验（DF = 2）SAS 原图" }
+      ],
+      sasOutput:
+        "Statistics for Table of r by c\n" +
+        "Statistic                  DF    Value     Prob\n" +
+        "Chi-Square                  2  16.4583   0.0003\n" +
+        "Likelihood Ratio Chi-Square 2  16.1405   0.0003\n" +
+        "Mantel-Haenszel Chi-Square  1  14.9685   0.0001\n" +
+        "Sample Size = 180",
+      formula: "R×C 双向无序列表卡方检验：自由度 ν = (R - 1)(C - 1)，读第一行 Chi-Square；拒绝 H₀ 只能得出“各总体率不全相等”",
+      template: "1. 本例为 3×2 列联表，自由度 ν = (3 − 1)(2 − 1) = {{0}}。\n2. 由 SAS 输出第一行 `Chi-Square` 读得 χ² = {{1}}，P = {{2}} < 0.05。\n3. 按 α = 0.05 水准拒绝 H₀，认为 3 组总体率 {{3}}（若需明确哪两组有差异，应进一步行卡方分割或两两比较）。",
+      blanks: [
+        { label: "自由度DF", answer: "2", accept: ["2"], tol: 0.01, hint: "(R-1)(C-1)" },
+        { label: "卡方值", answer: "16.4583", accept: ["16.4583", "16.46"], tol: 0.02, hint: "Chi-Square Value" },
+        { label: "P值", answer: "0.0003", accept: ["0.0003"], tol: 0.0001, hint: "Chi-Square Prob" },
+        { label: "专业结论", answer: "不全相等", accept: ["不全相等", "不全相同", "存在差异"], hint: "切忌写两两均不等" }
+      ],
+      analysis: "【一句话秒懂】R×C 双向无序列表卡方读第一行 `Chi-Square`（`DF = 2, χ² = 16.4583, P = 0.0003 < 0.05`），结论规范表述为“各总体率**不全相等**”！\n【避坑提醒】若为双向有序且属性不同（如等级×等级）看线性趋势，才看 `Mantel-Haenszel Chi-Square`（DF=1）；双向无序或单向分组比较多个率看第一行 `Chi-Square`（DF=(R-1)(C-1)）。"
+    }
+  ]);
+
   (function patchStudyNotes() {
     if (!window.STUDY_NOTES || !window.STUDY_NOTES.chapters) return;
 

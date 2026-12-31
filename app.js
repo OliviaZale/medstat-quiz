@@ -4,9 +4,9 @@
 
   // 苏州大学考试范围章节 ID（第 2 版教材对应章节号，含四班重点 Meta 分析第 23 章及真题冲刺专题 99）
   const EXAM_SCOPE_IDS = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 17, 18, 19, 23, 99]);
-  // 老师考前划重点明确限定的必考大题章节（期末模拟题仅在对应章节保留简答/计算大题，其余章节仅保留选择题）
-  const MUST_SHORT_CHAPTERS = new Set([6, 7, 19]);               // 2 大必考简答方向：样本含量(Ch6/7) + 生存分析(Ch19)
-  const MUST_CALC_CHAPTERS = new Set([9, 10, 12, 17, 18, 19]);   // 6 大必考 SAS 计算分析章节：P179/P202/P251-254/P359-380/P392-393/P429-434
+  // 老师考前划重点明确限定的必考大题章节（期末模拟题：全考纲保留选择题+全部可能考的简答题防改卷，仅 6 大必考计算章保留 SAS 计算大题）
+  const MUST_SHORT_CHAPTERS = new Set([6, 7, 19]);               // 老师点名 2 大必考简答方向：样本含量(Ch6/7) + 生存分析(Ch19)
+  const MUST_CALC_CHAPTERS = new Set([9, 10, 12, 17, 18, 19]);   // 6 大必考 SAS 计算分析章节：P179-182/P202-204/P249-254/P359-380/P392-393/P429-434
 
   // 智能归类题型（提前定义供 buildBank 过滤使用）
   function classifyType(q) {
@@ -24,13 +24,11 @@
     const chs = (rawList || []).slice().sort((a, b) => a.id - b.id).map((ch) => {
       let list = (ch.questions || []).slice();
       if (bankKey === "mock") {
-        const allowShort = MUST_SHORT_CHAPTERS.has(ch.id);
         const allowCalc = MUST_CALC_CHAPTERS.has(ch.id);
         list = list.filter((q) => {
           const t = classifyType(q);
-          if (t === "mcq") return true;
-          if (t === "short") return allowShort;
-          if (t === "calc") return allowCalc;
+          if (t === "mcq" || t === "short") return true; // 全考纲保留选择题 + 所有可能考的简答题（防改卷）
+          if (t === "calc") return allowCalc;            // 计算分析题严格限定在 6 大必考 SAS 章节
           return false;
         });
         // 必考简答与课本原例题（SAS原图）置顶，一眼可见
@@ -483,7 +481,7 @@
 
     const sasChip = $("chip-sasimg");
     if (sasChip) sasChip.textContent = sasImgCount ? `📘 课本原例题 (${sasImgCount})` : "📘 课本原例题（SAS原图）";
-    if ($("chip-short")) $("chip-short").textContent = currentBank === "mock" ? "🔴 必考简答" : "简答题";
+    if ($("chip-short")) $("chip-short").textContent = currentBank === "mock" ? `📝 简答题 (${mustShortCount})` : "简答题";
     if ($("chip-calc")) $("chip-calc").textContent = currentBank === "mock" ? "🔵 必考计算(SAS)" : "计算分析（SAS读图）";
 
     document.querySelectorAll("#type-filters .filter-chip").forEach((chip) => {
@@ -520,11 +518,14 @@
         const isShortCh = MUST_SHORT_CHAPTERS.has(ch.id);
         const isCalcCh = MUST_CALC_CHAPTERS.has(ch.id);
         const hasOrigEx = qs.some((q) => Array.isArray(q.sasImages) && q.sasImages.length > 0);
+        const hasShortQ = qs.some((q) => classifyType(q) === "short");
         const pills = [];
         if (isShortCh) pills.push(`<span class="exam-pill pill-short">🔴 必考简答</span>`);
         if (isCalcCh) pills.push(`<span class="exam-pill pill-calc">🔵 必考SAS计算</span>`);
         if (hasOrigEx) pills.push(`<span class="exam-pill pill-orig">📘 课本原例题</span>`);
-        if (!isShortCh && !isCalcCh) pills.push(`<span class="exam-pill pill-mcq-only">仅选择题</span>`);
+        if (!isShortCh && !isCalcCh) {
+          pills.push(`<span class="exam-pill pill-mcq-only">${hasShortQ ? "选择+简答" : "仅选择题"}</span>`);
+        }
         examBadgesHtml = `<div class="chapter-exam-pills">${pills.join("")}</div>`;
       }
       const btn = document.createElement("button");
@@ -559,14 +560,12 @@
     const shuffle = (arr) => arr.slice().sort(() => Math.random() - 0.5);
     const pickMcq = shuffle(pool.filter((q) => classifyType(q) === "mcq")).slice(0, 20);
 
-    // 2 道简答题：1 道第 6/7 章（优先老师点名样本含量 vid-ch6-q1）+ 1 道第 19 章（优先老师点名生存分析 vid-ch19-q1）
+    // 2 道简答题：1 道必抽老师点名核心简答（样本含量/生存分析），另 1 道从全考纲可能考的简答题池中随机抽取（防改卷）
     const shortPool = pool.filter((q) => classifyType(q) === "short");
-    const s67 = shortPool.filter((q) => q._chapterId === 6 || q._chapterId === 7);
-    const s19 = shortPool.filter((q) => q._chapterId === 19);
-    const pickShort = [
-      s67.find((q) => q.mustExamShort) || shuffle(s67)[0],
-      s19.find((q) => q.mustExamShort) || shuffle(s19)[0]
-    ].filter(Boolean);
+    const mustShorts = shuffle(shortPool.filter((q) => q.mustExamShort));
+    const firstShort = mustShorts[0] || shuffle(shortPool)[0];
+    const otherShorts = shuffle(shortPool.filter((q) => q && firstShort && q.id !== firstShort.id));
+    const pickShort = [firstShort, otherShorts[0]].filter(Boolean);
 
     // 6 道计算分析题：严格从 6 大必考章（9, 10, 12, 17, 18, 19）每章抽 1 道，优先抽带教材 SAS 原图的课本原例题
     const calcPool = pool.filter((q) => classifyType(q) === "calc");
@@ -658,17 +657,17 @@
         ? `🎯 期末模拟题库（按今年考情精准精简 · ${active.chapters.length} 章）`
         : `📘 教材原题库（全书 ${active.chapters.length} 章）`;
       $("current-subtitle").textContent = currentBank === "mock"
-        ? `共 ${base.length} 题：仅 Ch6/7/19 保留必考简答，仅 Ch9/10/12/17/18/19 保留 6 大必考 SAS 计算大题，其余章节只留选择题`
+        ? `共 ${base.length} 题：全考纲保留选择题 + 全部可能考的简答题（防改卷，老师点名必考置顶），6 大必考计算章（Ch9/10/12/17/18/19）保留 SAS 计算大题与课本原例题`
         : `共 ${base.length} 道教材课后练习题，标有「考纲」的章节为期末考试范围`;
     } else if (currentView === "sasimg") {
       base = active.questions.filter((q) => Array.isArray(q.sasImages) && q.sasImages.length > 0);
       $("current-title").textContent = `📘 课本原例题 · 教材真实 SAS 原图专练（${base.length} 题）`;
-      $("current-subtitle").textContent = "覆盖老师点名的 6 大必考章（Ch9/10/12/17/18/19 · P179/P202/P251-254/P359-380/P392-393/P429-434），点击原图可全屏放大";
+      $("current-subtitle").textContent = "覆盖 6 大必考计算章（Ch9/10/12/17/18/19）全部核心教材原例题 SAS 截图（含单样本/配对/成组/t'、单因素/随机区组/SNK/Dunnett、四格表/校正/Fisher/配对/R×C/Kappa、多重回归/偏相关/预测区间、Logistic、KM/Log-Rank/Cox），点击原图可全屏放大";
     } else if (currentView === "mustshort") {
       base = active.questions.filter((q) => classifyType(q) === "short")
         .sort((a, b) => (b.mustExamShort ? 1 : 0) - (a.mustExamShort ? 1 : 0));
-      $("current-title").textContent = `🔴 必考简答题专练（Ch6/7 样本含量 + Ch19 生存分析）`;
-      $("current-subtitle").textContent = "前 2 题为老师录音直接点名必考的 2 道 10 分简答核心题，附同章高频拓展简答";
+      $("current-title").textContent = `📝 简答题专练（老师点名必考置顶 + 全考纲防改卷共 ${base.length} 题）`;
+      $("current-subtitle").textContent = "前 3 题为老师录音点名的必考简答（Ch6/7 样本含量 + Ch19 生存分析），后续覆盖第 1–19 章及四班红星必考所有可能考到的简答题";
     } else if (currentView === "quick") {
       if (!quickQueue.length) quickQueue = buildQuickQueue(active.questions);
       base = quickQueue.slice();
