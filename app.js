@@ -157,7 +157,14 @@
   }
   function getExamRubric(q) {
     const keyVals = (q.blanks || []).slice(0, 5).map((b) => b.answer).filter(Boolean);
-    const valHint = keyVals.length ? `（参考关键值：${keyVals.join(" / ")}）` : "";
+    const valHint = keyVals.length ? `（参考关键点：${keyVals.join(" / ")}）` : "";
+    if (classifyType(q) === "short") {
+      return [
+        { pts: 3, text: "核心概念、定义或原理表述准确无误" },
+        { pts: 4, text: `主要分点/条件/步骤答全且条理清晰 ${valHint}` },
+        { pts: 3, text: "结合统计学规范口径或易错避坑点补充完整" }
+      ];
+    }
     return [
       { pts: 2, text: "方法选择与前提条件检验规范（如正态性 n<50 SW / n≥50 KS、方差齐性均按 α=0.10，或卡方 T 值/适用模型判断正确）" },
       { pts: 2, text: "规范建立检验假设 H₀ / H₁ 与检验水准 α=0.05（或准确写出核心公式/模型框架）" },
@@ -167,7 +174,7 @@
   }
   function calcExamScores() {
     const paper = randomSeedList || [];
-    let mcqOk = 0, mcqTotal = 0, judgeOk = 0, judgeTotal = 0, bigPts = 0, bigTotalPts = 0;
+    let mcqOk = 0, mcqTotal = 0, shortPts = 0, shortTotalPts = 0, calcPts = 0, calcTotalPts = 0;
     const wrongObj = [];
     const bigItems = [];
     paper.forEach((q, idx) => {
@@ -177,23 +184,30 @@
         if (ua === q.answer) mcqOk++;
         else wrongObj.push({ idx, q, ua });
       } else if (q.type === "judge") {
-        judgeTotal++;
-        if (ua !== undefined && ua === !!q.answer) judgeOk++;
+        mcqTotal++;
+        if (ua !== undefined && ua === !!q.answer) mcqOk++;
         else wrongObj.push({ idx, q, ua });
       } else {
-        bigTotalPts += 10;
+        const isShort = classifyType(q) === "short";
         const rubric = getExamRubric(q);
         const checks = examState.rubricChecks[q.id] || {};
         let pts = 0;
         rubric.forEach((r, ri) => { if (checks[ri]) pts += r.pts; });
-        bigPts += pts;
-        bigItems.push({ idx, q, ua: ua || "", rubric, pts });
+        if (isShort) {
+          shortTotalPts += 10;
+          shortPts += pts;
+        } else {
+          calcTotalPts += 10;
+          calcPts += pts;
+        }
+        bigItems.push({ idx, q, isShort, ua: ua || "", rubric, pts });
       }
     });
-    const objPts = mcqOk + judgeOk;
+    const bigPts = shortPts + calcPts;
+    const bigTotalPts = shortTotalPts + calcTotalPts;
     return {
-      mcqOk, mcqTotal, judgeOk, judgeTotal, objPts,
-      bigPts, bigTotalPts, totalPts: objPts + bigPts,
+      mcqOk, mcqTotal, shortPts, shortTotalPts, calcPts, calcTotalPts,
+      objPts: mcqOk, bigPts, bigTotalPts, totalPts: mcqOk + bigPts,
       wrongObj, bigItems
     };
   }
@@ -283,7 +297,7 @@
       window.scrollTo({ top: 0, behavior: "smooth" });
     });
     $("btn-exam-restart")?.addEventListener("click", () => {
-      if (!examState.submitted && !confirm("确定放弃当前进度，重新抽取一套新的 46 题全真模拟卷吗？")) return;
+      if (!examState.submitted && !confirm("确定放弃当前进度，重新抽取一套新的 28 题全真模拟卷吗？")) return;
       randomSeedList = buildMockExamPaper(getActiveBank().questions);
       resetClosedExam(true);
       rebuildFilteredList(true);
@@ -432,7 +446,7 @@
       tab.classList.toggle("active", tab.dataset.bank === currentBank);
     });
     $("nav-all-btn").textContent = currentBank === "mock" ? "🎯 全部模拟题" : "📚 教材全部原题";
-    $("nav-random-btn").textContent = currentBank === "mock" ? "📝 2024真题结构模拟卷（46题）" : "🎲 随机抽题 20 道";
+    $("nav-random-btn").textContent = currentBank === "mock" ? "📝 2026真题结构模拟卷（28题）" : "🎲 随机抽题 20 道";
     $("sidebar-chapter-heading").textContent = currentBank === "mock"
       ? `苏州大学考纲章节（${active.chapters.length} 章）`
       : `按章节刷题（${active.chapters.length} 章）`;
@@ -491,10 +505,22 @@
     });
   }
 
-  // 模拟题全真组卷（严格按苏州大学 2024 真题结构：单选 20×1' + 判断 20×1' + SAS读图/手算计算大题 6道=60'）
+  // 模拟题全真组卷（严格按今年最新真题结构：选择题 20×1' + 简答题 2×10' + 计算分析/SAS读图为主 6×10' = 28题/100分）
   function buildMockExamPaper(pool) {
-    const pick = (t, n) => pool.filter((q) => classifyType(q) === t).sort(() => Math.random() - 0.5).slice(0, n);
-    return [...pick("mcq", 20), ...pick("judge", 20), ...pick("calc", 6)];
+    const shuffle = (arr) => arr.slice().sort(() => Math.random() - 0.5);
+    const pick = (t, n) => shuffle(pool.filter((q) => classifyType(q) === t)).slice(0, n);
+    const calcPool = pool.filter((q) => classifyType(q) === "calc");
+    const sasCalc = shuffle(calcPool.filter((q) => q.sasOutput));
+    const otherCalc = shuffle(calcPool.filter((q) => !q.sasOutput));
+    // 6 道计算分析题以 SAS 读图为主（优先抽 5 道 SAS 读图 + 1 道经典手算/补充）
+    const pickedCalc = [...sasCalc.slice(0, 5), ...otherCalc.slice(0, 1)];
+    if (pickedCalc.length < 6) {
+      const used = new Set(pickedCalc.map((q) => q.id));
+      for (const q of shuffle(calcPool)) {
+        if (!used.has(q.id) && pickedCalc.length < 6) pickedCalc.push(q);
+      }
+    }
+    return [...pick("mcq", 20), ...pick("short", 2), ...pickedCalc];
   }
 
   // 随机快刷：优先抽未做/错题，随机洗牌，做完一题立刻出答案与解析
@@ -597,10 +623,10 @@
       }
       base = randomSeedList.slice();
       $("current-title").textContent = currentBank === "mock"
-        ? "📝 苏州大学期末全真模拟卷（满分 100 分结构）"
+        ? "📝 苏州大学期末全真模拟卷（28题 · 满分100分）"
         : "🎲 教材原题随机抽题（20 道）";
       $("current-subtitle").textContent = currentBank === "mock"
-        ? "严格对标 2024 苏州大学真题：单选 20×1' + 判断 20×1' + 6 道计算分析/SAS读图大题（60'）（点「乱序」重新组卷）"
+        ? "严格对标最新考纲结构：单选 20×1'（20分）+ 简答 2×10'（20分）+ 计算分析/SAS读图为主 6×10'（60分）（点「乱序」重新组卷）"
         : "模拟综合刷题，点击「乱序」可重新抽题";
     } else {
       const ch = active.map.get(currentView);
@@ -870,9 +896,11 @@
           const uaStr = w.ua === undefined ? "未答" : (w.q.type === "judge" ? (w.ua ? "对" : "错") : w.ua);
           return `<button class="exam-wrong-chip" data-jump="${w.idx}">#${w.idx + 1} ${typeLbl}（你的答案：${escapeHtml(uaStr)}）</button>`;
         }).join("")
-      : `<div style="color:var(--ok);font-weight:700;margin-top:6px;">🎉 太强了！40 道客观题全部答对！</div>`;
+      : `<div style="color:var(--ok);font-weight:700;margin-top:6px;">🎉 太强了！${sc.mcqTotal} 道选择题全部答对！</div>`;
 
-    const bigHtml = sc.bigItems.map((item, bIdx) => {
+    let shortSeq = 0, calcSeq = 0;
+    const bigHtml = sc.bigItems.map((item) => {
+      const label = item.isShort ? `简答题 ${++shortSeq}` : `计算/SAS大题 ${++calcSeq}`;
       const checks = examState.rubricChecks[item.q.id] || {};
       const checksHtml = item.rubric.map((r, ri) => `
         <label class="rubric-check-row">
@@ -883,7 +911,7 @@
       return `
         <div class="exam-rubric-item">
           <div class="exam-rubric-head">
-            <span>大题 ${bIdx + 1}（第 ${item.idx + 1} 题 · ${escapeHtml(item.q._chapterTitle)}）</span>
+            <span>${label}（第 ${item.idx + 1} 题 · ${escapeHtml(item.q._chapterTitle)}）</span>
             <span class="exam-rubric-score" id="rubric-score-${escapeHtml(item.q.id)}">${item.pts} / 10 分</span>
           </div>
           <details style="margin-bottom:8px;">
@@ -910,8 +938,8 @@
       <section class="exam-report-card">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
           <div>
-            <h2 style="font-size:19px;">📊 2024 苏州大学真题结构 · 闭卷模考成绩报告</h2>
-            <p class="subtitle">用时 ${formatClock(examState.elapsedSec)}（限时 120:00）｜客观题已自动判分，请在下方勾选 6 道大题采分点实时计算总分</p>
+            <h2 style="font-size:19px;">📊 2026 最新真题结构 · 闭卷模考成绩报告</h2>
+            <p class="subtitle">用时 ${formatClock(examState.elapsedSec)}（限时 120:00）｜20 道选择题已自动判分，请在下方勾选 2 道简答 + 6 道计算/SAS 大题采分点</p>
           </div>
           <div class="btn-row" style="margin-top:0;">
             <button id="btn-sync-exam-wrong" class="bad-btn">${examState.wrongSynced ? "✅ 已将本卷错题同步至错题本" : "❌ 一键将本卷错题加入错题本"}</button>
@@ -927,25 +955,25 @@
           </div>
           <div class="exam-score-box">
             <div class="exam-score-val">${sc.mcqOk} / ${sc.mcqTotal}</div>
-            <div class="exam-score-lbl">单选题（1分/题）</div>
+            <div class="exam-score-lbl">选择题（20×1'）</div>
           </div>
           <div class="exam-score-box">
-            <div class="exam-score-val">${sc.judgeOk} / ${sc.judgeTotal}</div>
-            <div class="exam-score-lbl">判断题（1分/题）</div>
+            <div class="exam-score-val" id="report-short-pts">${sc.shortPts} / ${sc.shortTotalPts}</div>
+            <div class="exam-score-lbl">简答题自评（2×10'）</div>
           </div>
           <div class="exam-score-box">
-            <div class="exam-score-val" id="report-big-pts">${sc.bigPts} / ${sc.bigTotalPts}</div>
-            <div class="exam-score-lbl">6道大题采分自评</div>
+            <div class="exam-score-val" id="report-calc-pts">${sc.calcPts} / ${sc.calcTotalPts}</div>
+            <div class="exam-score-lbl">计算/SAS大题（6×10'）</div>
           </div>
         </div>
 
         <div style="margin-bottom:18px;">
-          <h3 style="font-size:15px;margin-bottom:6px;">❌ 客观题错题/未答速览（共 ${sc.wrongObj.length} 题，点击可直达复盘）</h3>
+          <h3 style="font-size:15px;margin-bottom:6px;">❌ 选择题错题/未答速览（共 ${sc.wrongObj.length} 题，点击可直达复盘）</h3>
           <div class="exam-wrong-list">${wrongChipsHtml}</div>
         </div>
 
         <div>
-          <h3 style="font-size:15px;margin-bottom:10px;">📝 6 道计算分析 / SAS 读图大题 · 苏州大学采分点勾选自评（每题 10 分，共 60 分）</h3>
+          <h3 style="font-size:15px;margin-bottom:10px;">📝 2 道简答题（20 分）+ 6 道计算/SAS 读图大题（60 分）采分点自评</h3>
           ${bigHtml}
         </div>
       </section>
@@ -961,7 +989,8 @@
         const nextSc = calcExamScores();
         const found = nextSc.bigItems.find((b) => b.q.id === qid);
         if (found && $(`rubric-score-${qid}`)) $(`rubric-score-${qid}`).textContent = `${found.pts} / 10 分`;
-        if ($("report-big-pts")) $("report-big-pts").textContent = `${nextSc.bigPts} / ${nextSc.bigTotalPts}`;
+        if ($("report-short-pts")) $("report-short-pts").textContent = `${nextSc.shortPts} / ${nextSc.shortTotalPts}`;
+        if ($("report-calc-pts")) $("report-calc-pts").textContent = `${nextSc.calcPts} / ${nextSc.calcTotalPts}`;
         if ($("report-total-pts")) $("report-total-pts").textContent = String(nextSc.totalPts);
         renderExamBar();
       });
@@ -1015,21 +1044,21 @@
     $("btn-export-exam-report")?.addEventListener("click", () => {
       const latestSc = calcExamScores();
       const lines = [
-        "=== 苏州大学医学统计学 · 闭卷限时模考成绩报告 ===",
+        "=== 苏州大学医学统计学（2026最新结构）· 闭卷限时模考成绩报告 ===",
         `交卷时间：${new Date().toLocaleString()}`,
         `模考用时：${formatClock(examState.elapsedSec)} / 120:00`,
         `总分：${latestSc.totalPts} / 100 分`,
-        `  - 单选题：${latestSc.mcqOk} / ${latestSc.mcqTotal} 分`,
-        `  - 判断题：${latestSc.judgeOk} / ${latestSc.judgeTotal} 分`,
-        `  - 6 道大题自评：${latestSc.bigPts} / ${latestSc.bigTotalPts} 分`,
+        `  - 选择题（20×1'）：${latestSc.mcqOk} / ${latestSc.mcqTotal} 分`,
+        `  - 简答题（2×10'）：${latestSc.shortPts} / ${latestSc.shortTotalPts} 分`,
+        `  - 计算/SAS大题（6×10'）：${latestSc.calcPts} / ${latestSc.calcTotalPts} 分`,
         "",
-        "【客观题错题/未答清单】",
+        "【选择题错题/未答清单】",
         ...(latestSc.wrongObj.length
           ? latestSc.wrongObj.map((w) => `- 第 ${w.idx + 1} 题（${w.q._chapterTitle}）：你的答案=${w.ua ?? "未答"}，标准答案=${w.q.type === "judge" ? (w.q.answer ? "正确" : "错误") : w.q.answer}`)
-          : ["- 客观题全对！"]),
+          : ["- 选择题全对！"]),
         "",
-        "【6 道大题自评得分】",
-        ...latestSc.bigItems.map((b, i) => `- 大题 ${i + 1}（第 ${b.idx + 1} 题 · ${b.q._chapterTitle}）：${b.pts} / 10 分`)
+        "【简答与计算/SAS大题自评得分】",
+        ...latestSc.bigItems.map((b, i) => `- ${b.isShort ? "简答题" : "计算/SAS大题"}（第 ${b.idx + 1} 题 · ${b.q._chapterTitle}）：${b.pts} / 10 分`)
       ];
       const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
       const a = document.createElement("a");
