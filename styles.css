@@ -871,6 +871,12 @@ body.dark .pager-bar {
 }
 
 /* ==================== 悬浮题干预览窗口（看选项/答案时随时回看题干，可展开/收起） ==================== */
+.sticky-stem-dock.hidden,
+.sticky-stem-full.hidden,
+.sticky-stem-thumbs.hidden,
+.sticky-sas-btn.hidden {
+  display: none !important;
+}
 .sticky-stem-dock {
   position: fixed;
   z-index: 44;

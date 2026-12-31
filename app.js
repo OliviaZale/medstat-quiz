@@ -2566,7 +2566,7 @@
     const topbarH = document.querySelector(".topbar")?.offsetHeight || 56;
     const stemRect = stemEl.getBoundingClientRect();
     // 只有当原题干滚出顶部视线后才浮现，滚回顶部自动隐藏不遮挡
-    if (stemRect.bottom < topbarH + 4) {
+    if (stemRect.bottom < topbarH + 24) {
       const mainEl = document.querySelector(".main-area");
       const isMobile = window.innerWidth <= 900;
       if (isMobile || !mainEl) {
