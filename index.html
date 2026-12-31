@@ -100,7 +100,7 @@
             <div class="toolbar-actions">
               <button id="btn-toggle-notes" class="notes-toggle-btn" title="做题前先复习本章常考知识点">📖 知识点复习</button>
               <button id="btn-shuffle" class="ghost-btn" title="打乱当前列表顺序">🔀 乱序</button>
-              <button id="btn-reset-view" class="ghost-btn" title="清空当前筛选条件的作答记录">↺ 重做本章</button>
+              <button id="btn-reset-view" class="ghost-btn" title="一键清空当前答题卡作答记录并从第 1 题重新刷">🔄 重刷当前答题卡</button>
             </div>
           </div>
 
@@ -170,6 +170,13 @@
         <button class="icon-btn close-modal" data-target="sheet-modal">✕</button>
       </div>
       <div class="modal-body">
+        <div class="sheet-toolbar">
+          <div id="sheet-summary" class="sheet-summary"></div>
+          <div class="sheet-actions">
+            <button id="btn-sheet-rebrush-wrong" class="sheet-rebrush-btn sheet-rebrush-wrong-btn" style="display:none;">❌ 仅重刷本卡错题</button>
+            <button id="btn-sheet-rebrush-all" class="sheet-rebrush-btn">🔄 一键重刷当前答题卡</button>
+          </div>
+        </div>
         <div class="sheet-legend">
           <span><i class="lg-dot lg-none"></i>未做</span>
           <span><i class="lg-dot lg-ok"></i>正确</span>

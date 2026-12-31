@@ -2148,13 +2148,54 @@
     }
   });
 
-  $("btn-reset-view").addEventListener("click", () => {
+  function rebrushCurrentSheet(onlyWrong = false) {
     if (!filteredList.length) return;
-    if (!confirm(`确定清空当前列表 ${filteredList.length} 道题的作答记录并重做吗？`)) return;
+    const inClosed = isClosedExamRunning() || isClosedExamFinished();
+    if (inClosed) {
+      if (!confirm(`确定清空当前模拟卷（共 ${filteredList.length} 题）的作答记录并从第 1 题重新闭卷作答吗？（保留当前同一套试卷）`)) return;
+      resetClosedExam(true);
+      currentIdx = 0;
+      $("sheet-modal")?.classList.add("hidden");
+      renderExamBar();
+      renderCurrentQuestion();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+
+    if (onlyWrong) {
+      const wrongIndices = [];
+      filteredList.forEach((q, idx) => {
+        if (state.records[q.id]?.status === "wrong") wrongIndices.push(idx);
+      });
+      if (!wrongIndices.length) {
+        alert("当前答题卡暂无错题！");
+        return;
+      }
+      if (!confirm(`确定清空当前答题卡中这 ${wrongIndices.length} 道错题的作答记录，并跳到第 1 道错题重新刷吗？`)) return;
+      wrongIndices.forEach((idx) => { delete state.records[filteredList[idx].id]; });
+      currentIdx = wrongIndices[0];
+      $("sheet-modal")?.classList.add("hidden");
+      saveState(true);
+      renderCurrentQuestion();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+
+    const msg = currentView === "wrong"
+      ? `确定一键重刷当前错题答题卡（共 ${filteredList.length} 题）吗？\n当前错题列表会保留在答题卡中供你从第 1 题逐题重刷：做对即移出错题本，做错自动保留。`
+      : `确定清空当前答题卡全部 ${filteredList.length} 道题的作答记录，并从第 1 题重新刷吗？`;
+    if (!confirm(msg)) return;
     filteredList.forEach((q) => { delete state.records[q.id]; });
+    currentIdx = 0;
+    $("sheet-modal")?.classList.add("hidden");
     saveState(true);
     renderCurrentQuestion();
-  });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  $("btn-reset-view").addEventListener("click", () => rebrushCurrentSheet(false));
+  $("btn-sheet-rebrush-all")?.addEventListener("click", () => rebrushCurrentSheet(false));
+  $("btn-sheet-rebrush-wrong")?.addEventListener("click", () => rebrushCurrentSheet(true));
 
   $("btn-prev").addEventListener("click", () => {
     clearTimeout(quickAutoTimer);
@@ -2176,24 +2217,44 @@
     const grid = $("sheet-grid");
     const inClosedRun = isClosedExamRunning();
     const inClosedDone = isClosedExamFinished();
+    let okCnt = 0, badCnt = 0, ansCnt = 0;
     grid.innerHTML = filteredList.map((q, i) => {
       let cls = "sheet-cell";
       if (inClosedRun) {
         const a = examState.answers[q.id];
-        if (a !== undefined && String(a).trim() !== "") cls += " answered";
+        if (a !== undefined && String(a).trim() !== "") { cls += " answered"; ansCnt++; }
       } else if (inClosedDone) {
         const ua = examState.answers[q.id];
-        if (q.type === "mcq") cls += (ua === q.answer ? " ok" : " bad");
-        else if (q.type === "judge") cls += (ua !== undefined && ua === !!q.answer ? " ok" : " bad");
-        else cls += (ua && String(ua).trim() ? " answered" : "");
+        if (q.type === "mcq") {
+          if (ua === q.answer) { cls += " ok"; okCnt++; } else { cls += " bad"; badCnt++; }
+        } else if (q.type === "judge") {
+          if (ua !== undefined && ua === !!q.answer) { cls += " ok"; okCnt++; } else { cls += " bad"; badCnt++; }
+        } else if (ua && String(ua).trim()) { cls += " answered"; ansCnt++; }
       } else {
         const r = state.records[q.id];
-        if (r?.status === "correct") cls += " ok";
-        else if (r?.status === "wrong") cls += " bad";
+        if (r?.status === "correct") { cls += " ok"; okCnt++; }
+        else if (r?.status === "wrong") { cls += " bad"; badCnt++; }
       }
       if (i === currentIdx) cls += " cur";
       return `<button class="${cls}" data-i="${i}">${i + 1}</button>`;
     }).join("");
+
+    const sumEl = $("sheet-summary");
+    if (sumEl) {
+      if (inClosedRun) {
+        sumEl.innerHTML = `共 <strong>${filteredList.length}</strong> 题 · 已答 <strong>${ansCnt}</strong> / 未答 <strong>${filteredList.length - ansCnt}</strong>`;
+      } else {
+        const todoCnt = Math.max(0, filteredList.length - okCnt - badCnt - ansCnt);
+        sumEl.innerHTML = `共 <strong>${filteredList.length}</strong> 题 · 正确 <strong>${okCnt}</strong> · 错误 <strong style="color:var(--bad)">${badCnt}</strong> · 未做 <strong>${todoCnt}</strong>`;
+      }
+    }
+    const wrongBtn = $("btn-sheet-rebrush-wrong");
+    if (wrongBtn) {
+      const showWrongBtn = !inClosedRun && !inClosedDone && badCnt > 0 && badCnt < filteredList.length;
+      wrongBtn.style.display = showWrongBtn ? "" : "none";
+      wrongBtn.textContent = `❌ 仅重刷本卡错题 (${badCnt})`;
+    }
+
     grid.querySelectorAll(".sheet-cell").forEach((c) => {
       c.addEventListener("click", () => {
         currentIdx = parseInt(c.dataset.i, 10);
