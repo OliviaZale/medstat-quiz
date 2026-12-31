@@ -109,6 +109,7 @@
               <button class="filter-chip" data-type="mcq">选择题</button>
               <button class="filter-chip" data-type="short">简答题</button>
               <button class="filter-chip" data-type="calc">计算分析（SAS读图）</button>
+              <button class="filter-chip chip-sas-img" data-type="sasimg" id="chip-sasimg">📊 SAS 读图专练</button>
               <button class="filter-chip" data-type="concept">概念/名词</button>
               <button class="filter-chip" data-type="sas">SAS编程</button>
             </div>
@@ -249,6 +250,23 @@
         <div id="sync-status-msg" class="sync-status-msg"></div>
       </div>
     </div>
+  </div>
+
+  <!-- SAS 原图全屏放大预览 Lightbox -->
+  <div id="sas-lightbox" class="sas-lightbox hidden" role="dialog" aria-modal="true" aria-label="SAS 原图放大预览">
+    <div class="sas-lightbox-toolbar">
+      <span id="sas-lightbox-caption" class="sas-lightbox-caption"></span>
+      <div class="sas-lightbox-actions">
+        <button id="sas-lb-zoom-out" class="sas-lb-btn" title="缩小">－</button>
+        <span id="sas-lb-zoom-pct" class="sas-lb-pct">100%</span>
+        <button id="sas-lb-zoom-in" class="sas-lb-btn" title="放大">＋</button>
+        <button id="sas-lb-close" class="sas-lb-btn sas-lb-close" title="关闭 (ESC)">✕</button>
+      </div>
+    </div>
+    <div id="sas-lightbox-stage" class="sas-lightbox-stage">
+      <img id="sas-lightbox-img" src="" alt="教材 SAS 输出原图" />
+    </div>
+    <div class="sas-lightbox-hint">点击空白处或按 ESC 关闭 · 点击图片或使用 ＋/－ 放大查看表格小字</div>
   </div>
 
   <!-- 教材原题数据 -->

@@ -290,7 +290,11 @@
     {
       id: "ppt-ch10-c1",
       type: "cloze",
-      category: "计算分析题（SAS读图·老师PPT）",
+      category: "教材原例题（SAS原图）",
+      sasImages: [
+        { src: "images/sas/ch10_p202_anova_levene.png", caption: "教材 P202 · 例 10-1 单因素方差分析表与 Levene 方差齐性检验 SAS 原图" }
+      ],
+      sasOutputDefaultOpen: true,
       stem: "【2026版 PPT 例 10-1】测定 4 组人群胃黏膜细胞 DNA 含量：1=正常人(n=7, x̄=11.76)、2=增生(n=9, x̄=14.38)、3=早期胃癌(n=9, x̄=21.83)、4=晚期胃癌(n=12, x̄=21.83)，总 N=37，各组均满足正态性。请结合下方 SAS `PROC ANOVA` 输出完成方差齐性检验、整体 ANOVA 与 SNK/Dunnett 多重比较。",
       sasOutput:
         "              Levene's Test for Homogeneity of y Variance\n" +
@@ -393,7 +397,10 @@
     {
       id: "ppt-ch12-c1",
       type: "cloze",
-      category: "计算分析题（SAS读图·老师PPT）",
+      category: "教材原例题（SAS原图）",
+      sasImages: [
+        { src: "images/sas/ch12_p251_mcnemar_exact.png", caption: "教材 P251 · 例 12-5 配对 McNemar 精确概率法（Exact Pr >= S）SAS 原图" }
+      ],
       stem: "【PPT 例 12-5 · 配对 McNemar 经典 SAS 深坑】用罗-琴氏与快速液体两种培养基检测 60 例结核病人痰液：两法均阳 a=18，仅罗-琴氏阳 b=9，仅液体阳 c=20，两法均阴 d=13。结合下方 SAS 输出，判断两法培养率有无差异（α=0.05）。",
       sasOutput:
         "                   McNemar's Test\n" +
@@ -596,7 +603,10 @@
     {
       id: "ppt-ch19-c1",
       type: "cloze",
-      category: "计算分析题（SAS读图·老师PPT）",
+      category: "教材原例题（SAS原图）",
+      sasImages: [
+        { src: "images/sas/ch19_p431_km_quartile.png", caption: "教材 P431 · 例 19-2 KM 法 Quartile Estimates 四分位数 SAS 原图" }
+      ],
       stem: "【PPT 例 19-2 · KM 法 SAS 读图】随访 22 例患者生存时间（月），运行 `PROC LIFETEST METHOD=KM` 输出如下。请读出中位生存时间及 95% CI，并解释为何 75% 分位数与中位生存时间 95% CI 上限均为 `.`（缺失），以及为何采用 LOGLOG 变换算 CI。",
       sasOutput:
         "      Summary of the Number of Censored and Uncensored Values\n" +

@@ -325,7 +325,7 @@
     if (q.type === "judge") return "judge";
     if (q.type === "mcq") return "mcq";
     const cat = (q.category || "").toLowerCase();
-    if (cat.includes("计算") || cat.includes("读图")) return "calc";
+    if (cat.includes("计算") || cat.includes("读图") || cat.includes("原图") || (Array.isArray(q.sasImages) && q.sasImages.length > 0)) return "calc";
     if (cat.includes("简答") || cat.includes("问答")) return "short";
     if (cat.includes("sas") || cat.includes("编程")) return "sas";
     return "concept";
@@ -452,9 +452,14 @@
       : `按章节刷题（${active.chapters.length} 章）`;
 
     // 根据当前题库显示/隐藏适用题型筛选标签
+    const sasImgCount = active.questions.filter((q) => Array.isArray(q.sasImages) && q.sasImages.length > 0).length;
+    const sasChip = $("chip-sasimg");
+    if (sasChip) sasChip.textContent = sasImgCount ? `📊 SAS 读图专练 (${sasImgCount})` : "📊 SAS 读图专练";
     document.querySelectorAll("#type-filters .filter-chip").forEach((chip) => {
       const t = chip.dataset.type;
-      if (currentBank === "mock") {
+      if (t === "sasimg") {
+        chip.style.display = sasImgCount > 0 ? "" : "none";
+      } else if (currentBank === "mock") {
         chip.style.display = ["all", "judge", "mcq", "short", "calc"].includes(t) ? "" : "none";
       } else {
         chip.style.display = "";
@@ -510,8 +515,10 @@
     const shuffle = (arr) => arr.slice().sort(() => Math.random() - 0.5);
     const pick = (t, n) => shuffle(pool.filter((q) => classifyType(q) === t)).slice(0, n);
     const calcPool = pool.filter((q) => classifyType(q) === "calc");
-    const sasCalc = shuffle(calcPool.filter((q) => q.sasOutput));
-    const otherCalc = shuffle(calcPool.filter((q) => !q.sasOutput));
+    const sasImgCalc = shuffle(calcPool.filter((q) => Array.isArray(q.sasImages) && q.sasImages.length > 0));
+    const sasTextCalc = shuffle(calcPool.filter((q) => !(Array.isArray(q.sasImages) && q.sasImages.length > 0) && q.sasOutput));
+    const sasCalc = [...sasImgCalc, ...sasTextCalc];
+    const otherCalc = shuffle(calcPool.filter((q) => !q.sasOutput && !(Array.isArray(q.sasImages) && q.sasImages.length > 0)));
     // 6 道计算分析题以 SAS 读图为主（优先抽 5 道 SAS 读图 + 1 道经典手算/补充）
     const pickedCalc = [...sasCalc.slice(0, 5), ...otherCalc.slice(0, 1)];
     if (pickedCalc.length < 6) {
@@ -636,7 +643,9 @@
     }
 
     // 题型筛选
-    if (typeFilter !== "all") {
+    if (typeFilter === "sasimg") {
+      base = base.filter((q) => Array.isArray(q.sasImages) && q.sasImages.length > 0);
+    } else if (typeFilter !== "all") {
       base = base.filter((q) => classifyType(q) === typeFilter);
     }
     // 状态筛选
@@ -886,6 +895,185 @@
     return blocks.join("");
   }
 
+  // 将纯文字 sasOutput 自动渲染为高仿真 SAS ODS HTMLBlue 表格 / SAS Log 卡片
+  function isNumericSasCell(cell) {
+    const s = String(cell || "").trim();
+    if (!s) return false;
+    return /^[<>≤≥+-]?\d+(\.\d+)?(%|\*{1,3})?$/.test(s) || /^[<>]?\.\d+$/.test(s) || s === ".";
+  }
+
+  function renderSasBlockTable(titleLines, bodyLines) {
+    const cleanBody = bodyLines.filter((l) => l.trim() !== "" && !/^[-=_+\s]{3,}$/.test(l.trim()));
+    const titleHtml = titleLines.length
+      ? `<div class="sas-ods-caption">${titleLines.map((t) => `<div>${escapeHtml(t.trim())}</div>`).join("")}</div>`
+      : "";
+
+    const hasAsciiBox = bodyLines.some((l) => l.includes("|") || /\+---+/.test(l));
+    if (!hasAsciiBox && cleanBody.length >= 2) {
+      const splitRows = cleanBody.map((l) => l.trim().split(/\s{2,}/).map((c) => c.trim()).filter(Boolean));
+      const colCounts = splitRows.map((r) => r.length);
+      const maxCols = Math.max(...colCounts);
+      const minCols = Math.min(...colCounts);
+
+      // 情况 1：标准 2 列键值对表（如 McNemar's Test / Simple Kappa / Fixed Scenario Elements）
+      if (maxCols === 2 && minCols === 2) {
+        const firstNumeric = isNumericSasCell(splitRows[0][1]);
+        const headRow = firstNumeric ? null : splitRows[0];
+        const dataRows = firstNumeric ? splitRows : splitRows.slice(1);
+        if (dataRows.length >= 1) {
+          const thead = headRow
+            ? `<thead><tr>${headRow.map((h, i) => `<th class="${i > 0 ? "num" : ""}">${escapeHtml(h)}</th>`).join("")}</tr></thead>`
+            : "";
+          const tbody = `<tbody>${dataRows.map((r) =>
+            `<tr><td class="sas-ods-key">${escapeHtml(r[0])}</td><td class="${isNumericSasCell(r[1]) ? "num" : ""}">${escapeHtml(r[1])}</td></tr>`
+          ).join("")}</tbody>`;
+          return `<div class="sas-ods-block">${titleHtml}<div class="sas-ods-scroll"><table class="sas-ods-table sas-ods-kv">${thead}${tbody}</table></div></div>`;
+        }
+      }
+
+      // 情况 2：经典 SAS 合并表头（如 Test | --Statistic-- | -----p Value-----，对应 5 列数据）
+      if (splitRows[0].length === 3 && splitRows.slice(1).every((r) => r.length === 5) && /statistic/i.test(splitRows[0][1])) {
+        const hdr = splitRows[0].map((h) => h.replace(/^-+|-+$/g, "").trim());
+        const dataRows = splitRows.slice(1);
+        const thead = `<thead><tr><th>${escapeHtml(hdr[0])}</th><th colspan="2" class="num">${escapeHtml(hdr[1])}</th><th colspan="2" class="num">${escapeHtml(hdr[2])}</th></tr></thead>`;
+        const tbody = `<tbody>${dataRows.map((r) =>
+          `<tr><td class="sas-ods-key">${escapeHtml(r[0])}</td><td class="sas-ods-sub">${escapeHtml(r[1])}</td><td class="num">${escapeHtml(r[2])}</td><td class="sas-ods-sub">${escapeHtml(r[3])}</td><td class="num">${escapeHtml(r[4])}</td></tr>`
+        ).join("")}</tbody>`;
+        return `<div class="sas-ods-block">${titleHtml}<div class="sas-ods-scroll"><table class="sas-ods-table">${thead}${tbody}</table></div></div>`;
+      }
+
+      // 情况 3：标准多列统计表（首行为列标题，后续行与列数匹配或如 ANOVA Corrected Total 末尾空列对齐）
+      if (maxCols >= 3 && maxCols <= 10) {
+        const hdr = splitRows[0];
+        const hdrNumCount = hdr.filter(isNumericSasCell).length;
+        const dataRows = splitRows.slice(1);
+        const aligned = hdr.length >= 2 && hdrNumCount === 0 && dataRows.every((r) => r.length >= 2 && r.length <= hdr.length && (r.length === hdr.length || r.length >= hdr.length - 3));
+        if (aligned) {
+          const colIsNum = hdr.map((_, ci) => {
+            if (ci === 0) return false;
+            const vals = dataRows.map((r) => r[ci]).filter((v) => v !== undefined);
+            return vals.length > 0 && vals.filter(isNumericSasCell).length >= Math.ceil(vals.length * 0.5);
+          });
+          const thead = `<thead><tr>${hdr.map((h, ci) => `<th class="${colIsNum[ci] ? "num" : ""}">${escapeHtml(h)}</th>`).join("")}</tr></thead>`;
+          const tbody = `<tbody>${dataRows.map((r) => {
+            const cells = [];
+            for (let ci = 0; ci < hdr.length; ci++) {
+              const val = r[ci] !== undefined ? r[ci] : "";
+              const cls = ci === 0 ? "sas-ods-key" : (colIsNum[ci] || isNumericSasCell(val) ? "num" : "");
+              cells.push(`<td class="${cls}">${escapeHtml(val)}</td>`);
+            }
+            return `<tr>${cells.join("")}</tr>`;
+          }).join("")}</tbody>`;
+          return `<div class="sas-ods-block">${titleHtml}<div class="sas-ods-scroll"><table class="sas-ods-table">${thead}${tbody}</table></div></div>`;
+        }
+      }
+    }
+
+    // 情况 3：复杂交叉表/并排双表/特殊多行表头 → 高仿真白底等宽 SAS ODS 卡片（绝不破坏列对齐）
+    return `<div class="sas-ods-block">${titleHtml}<div class="sas-ods-scroll"><pre class="sas-ods-pre">${escapeHtml(bodyLines.join("\n"))}</pre></div></div>`;
+  }
+
+  function renderSimSasOutput(rawText) {
+    const text = String(rawText || "").replace(/\r\n/g, "\n").trim();
+    if (!text) return "";
+
+    // 检测 SAS Log 窗口输出
+    if (/\bERROR\b|\bNOTE:|^\s*RULE:/m.test(text)) {
+      const logLines = text.split("\n").map((line) => {
+        let cls = "sas-log-line";
+        if (/^\s*ERROR/i.test(line)) cls += " sas-log-err";
+        else if (/^\s*WARNING/i.test(line)) cls += " sas-log-warn";
+        else if (/^\s*(NOTE:|RULE:)/i.test(line)) cls += " sas-log-note";
+        return `<div class="${cls}">${escapeHtml(line) || "&nbsp;"}</div>`;
+      }).join("");
+      return `<div class="sas-ods-block sas-log-block"><div class="sas-ods-caption">SAS Log Window · 日志输出</div><div class="sas-ods-scroll"><div class="sas-log-body">${logLines}</div></div></div>`;
+    }
+
+    // 按空行切分为若干子表块，并把纯标题块合并到紧邻的下一个数据块
+    const rawBlocks = text.split(/\n\s*\n/).map((b) => b.split("\n").filter((l) => l.trim() !== "")).filter((b) => b.length > 0);
+    const merged = [];
+    let pendingTitles = [];
+    for (const lines of rawBlocks) {
+      const isPureTitle = lines.length <= 2 && lines.every((l) => {
+        const parts = l.trim().split(/\s{2,}/);
+        return parts.length === 1 && !l.includes("|") && !isNumericSasCell(l.trim());
+      });
+      if (isPureTitle) {
+        pendingTitles = pendingTitles.concat(lines);
+        continue;
+      }
+      // 从块顶部剥离居中标题行
+      const titleLines = pendingTitles.slice();
+      pendingTitles = [];
+      let idx = 0;
+      while (idx < lines.length - 1) {
+        const cur = lines[idx].trim();
+        const parts = cur.split(/\s{2,}/);
+        const looksGroupTitle = /^Group\s*=|^Tests for |^The [A-Z]+ Procedure|^【.+】/.test(cur);
+        const looksTitle = (parts.length === 1 || looksGroupTitle) && !cur.includes("|") && !/^[-=_+]+$/.test(cur) && !isNumericSasCell(cur);
+        if (looksTitle && titleLines.length < 3) {
+          titleLines.push(cur);
+          idx++;
+        } else {
+          break;
+        }
+      }
+      merged.push({ titleLines, bodyLines: lines.slice(idx) });
+    }
+    if (pendingTitles.length) {
+      merged.push({ titleLines: [], bodyLines: pendingTitles });
+    }
+
+    return `<div class="sas-ods-wrap">${merged.map((b) => renderSasBlockTable(b.titleLines, b.bodyLines)).join("")}</div>`;
+  }
+
+  // 统一渲染教材真实 SAS 原图 + 折叠文字备选/补充输出（同时用于正常刷题页与闭卷模考评分页）
+  function renderSasBlock(q, compact = false) {
+    const imgs = Array.isArray(q.sasImages) ? q.sasImages.filter((im) => im && im.src) : [];
+    if (imgs.length) {
+      const figsHtml = imgs.map((im) => {
+        const cap = im.caption || "教材 SAS 输出原图";
+        return `
+          <figure class="sas-img-figure">
+            <div class="sas-img-wrap">
+              <img class="sas-img" src="${escapeHtml(im.src)}" alt="${escapeHtml(cap)}" loading="lazy" data-sas-src="${escapeHtml(im.src)}" data-sas-cap="${escapeHtml(cap)}" />
+              <span class="sas-img-zoom-badge">🔍 点击放大</span>
+            </div>
+            <figcaption class="sas-img-caption">${escapeHtml(cap)}</figcaption>
+          </figure>
+        `;
+      }).join("");
+      const fallbackHtml = q.sasOutput
+        ? `<details class="sas-text-fallback" ${q.sasOutputDefaultOpen ? "open" : ""}>
+             <summary>${q.sasOutputDefaultOpen ? "📄 补充 SAS 输出表（含附加检验表 / 对照数据）" : "📄 展开文字版 SAS 输出（备选对照）"}</summary>
+             <div class="sas-fallback-inner">${renderSimSasOutput(q.sasOutput)}</div>
+           </details>`
+        : "";
+      return `
+        <div class="sas-img-box ${compact ? "compact" : ""}">
+          <div class="sas-img-header">
+            <span>📊 教材真实 SAS 输出原图（共 ${imgs.length} 张）</span>
+            <span>点击图片可全屏放大</span>
+          </div>
+          <div class="sas-img-list">${figsHtml}</div>
+          ${fallbackHtml}
+        </div>
+      `;
+    }
+    if (q.sasOutput) {
+      return `
+        <div class="sas-ods-shell ${compact ? "compact" : ""}">
+          <div class="sas-ods-shell-header">
+            <span>📊 The SAS System · Output 结果表</span>
+            <span>请结合下方高仿真输出表作答</span>
+          </div>
+          ${renderSimSasOutput(q.sasOutput)}
+        </div>
+      `;
+    }
+    return "";
+  }
+
   // 渲染闭卷模考交卷后的成绩报告与 6 道大题苏州大学采分点自评
   function renderExamReport() {
     const stage = $("question-stage");
@@ -918,7 +1106,7 @@
             <summary style="cursor:pointer;font-weight:700;color:var(--primary);font-size:0.93em;">展开题干 / SAS 表与你的作答草稿</summary>
             <div style="margin-top:8px;">
               ${renderRichText(item.q.stem)}
-              ${item.q.sasOutput ? `<div class="sas-output-box"><div class="sas-output-header"><span>📊 SAS Output</span><span>原题结果表</span></div><pre class="sas-output-pre">${escapeHtml(item.q.sasOutput)}</pre></div>` : ""}
+              ${renderSasBlock(item.q, true)}
               <div style="margin-top:8px;padding:9px 11px;border-radius:8px;background:var(--surface);border:1px dashed var(--border);">
                 <div style="font-size:12px;color:var(--text-muted);font-weight:700;margin-bottom:4px;">✍️ 你在闭卷模考中写的内容：</div>
                 <div style="white-space:pre-wrap;">${escapeHtml(item.ua || "（未在网页输入，若写在草稿纸上请直接对照下方采分点勾选）")}</div>
@@ -1124,12 +1312,7 @@
       bodyHtml = renderClozeBody(q, rec, inClosedRunning, inClosedReview);
     }
 
-    const sasBoxHtml = q.sasOutput
-      ? `<div class="sas-output-box">
-           <div class="sas-output-header"><span>📊 SAS Output · 读图分析结果表</span><span>请结合下方输出表作答</span></div>
-           <pre class="sas-output-pre">${escapeHtml(q.sasOutput)}</pre>
-         </div>`
-      : "";
+    const sasBoxHtml = renderSasBlock(q, false);
 
     stage.innerHTML = `
       <article class="q-card">
@@ -2076,8 +2259,83 @@
     showSyncMsg("✅ 已下载 JSON 进度备份文件。");
   });
 
+  // ==================== SAS 原图全屏放大预览 Lightbox ====================
+  let lbZoom = 100;
+  function updateLightboxZoom() {
+    const img = $("sas-lightbox-img");
+    const pct = $("sas-lb-zoom-pct");
+    if (!img) return;
+    if (lbZoom <= 100) {
+      img.style.width = "";
+      img.style.maxWidth = "96vw";
+      img.style.maxHeight = "calc(100vh - 110px)";
+      img.classList.remove("zoomed");
+    } else {
+      img.style.maxWidth = "none";
+      img.style.maxHeight = "none";
+      img.style.width = `${lbZoom}%`;
+      img.classList.add("zoomed");
+    }
+    if (pct) pct.textContent = `${lbZoom}%`;
+  }
+  function openSasLightbox(src, caption) {
+    const lb = $("sas-lightbox");
+    const img = $("sas-lightbox-img");
+    const cap = $("sas-lightbox-caption");
+    if (!lb || !img) return;
+    lbZoom = 100;
+    img.src = src;
+    img.alt = caption || "教材 SAS 输出原图";
+    if (cap) cap.textContent = caption || "教材 SAS 输出原图";
+    updateLightboxZoom();
+    lb.classList.remove("hidden");
+    document.body.style.overflow = "hidden";
+  }
+  function closeSasLightbox() {
+    const lb = $("sas-lightbox");
+    if (!lb || lb.classList.contains("hidden")) return;
+    lb.classList.add("hidden");
+    document.body.style.overflow = "";
+  }
+  function isSasLightboxOpen() {
+    const lb = $("sas-lightbox");
+    return !!(lb && !lb.classList.contains("hidden"));
+  }
+
+  document.addEventListener("click", (e) => {
+    const imgEl = e.target.closest?.(".sas-img");
+    if (imgEl && imgEl.dataset.sasSrc) {
+      openSasLightbox(imgEl.dataset.sasSrc, imgEl.dataset.sasCap || imgEl.alt || "");
+    }
+  });
+  $("sas-lb-close")?.addEventListener("click", closeSasLightbox);
+  $("sas-lb-zoom-in")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    lbZoom = Math.min(260, lbZoom + 30);
+    updateLightboxZoom();
+  });
+  $("sas-lb-zoom-out")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    lbZoom = Math.max(100, lbZoom - 30);
+    updateLightboxZoom();
+  });
+  $("sas-lightbox-img")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    lbZoom = lbZoom > 100 ? 100 : 165;
+    updateLightboxZoom();
+  });
+  $("sas-lightbox-stage")?.addEventListener("click", (e) => {
+    if (e.target === $("sas-lightbox-stage")) closeSasLightbox();
+  });
+
   // 键盘快捷键（不在输入框时）
   document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && isSasLightboxOpen()) {
+      e.preventDefault();
+      closeSasLightbox();
+      return;
+    }
+    if (isSasLightboxOpen()) return;
     const tag = (e.target.tagName || "").toLowerCase();
     if (tag === "input" || tag === "textarea" || tag === "select") return;
     if (e.key === "ArrowLeft") $("btn-prev").click();
