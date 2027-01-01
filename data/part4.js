@@ -875,10 +875,10 @@ window.QUIZ_CHAPTERS.push(
           "A. 应变量 y",
           "B. Logit[P/(1−P)]",
           "C. xᵢ 的 OR 值",
-          "D. P/(1−P)"
+          "D. ln[P/(1−P)]"
         ],
-        answer: "B",
-        analysis: "Logistic 回归模型线性形式为 logit(P) = ln[P/(1−P)] = β₀ + β₁x₁ + … + βₘxₘ，故其他因素不变、xᵢ 改变 1 个单位时，优势对数（教材选项 B 印作 Logit[P/(1−P)]）改变 βᵢ，而 OR = exp(βᵢ)，故选 B。"
+        answer: "D",
+        analysis: "Logistic 回归模型线性形式为 logit(P) = ln[P/(1−P)] = β₀ + β₁x₁ + … + βₘxₘ，故其他因素不变、xᵢ 改变 1 个单位时，优势的对数 ln[P/(1−P)]（即 logit(P)）改变 βᵢ，选 D。B 项写成 Logit[P/(1−P)] 多套了一层 logit 变换（错误干扰项）；C 项 OR = exp(βᵢ) 才是倍数关系。（勘误说明：教材原印刷 D 项漏印了 ln，本题已勘误补全。）"
       },
       {
         id: "18-3",
