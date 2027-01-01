@@ -811,8 +811,15 @@ window.QUIZ_CHAPTERS.push(
         id: "17-14",
         section: "三、计算分析题", category: "计算分析题",
         type: "cloze",
-        stem: "【表17-5】27名糖尿病患者的空腹血糖 x₅（y）与总胆固醇 x₁、甘油三酯 x₂、空腹胰岛素 x₃、糖化血红蛋白 x₄ 的多重线性回归与偏相关分析。回归方差分析汇总表（由 SAS 跑出）如下：\n\n| 模型 | 回归平方和 SSR | ν_回归 | 残差平方和 SSE | ν_残差 | 总平方和 SST | ν_总 |\n| --- | --- | --- | --- | --- | --- | --- |\n| 全模型（含 x₁～x₄） | 133.7107 | 4 | 88.8412 | 22 | 222.5519 | 26 |\n| 最优三变量模型（剔除 x₁） | 133.0978 | 3 | 89.4540 | 23 | 222.5519 | 26 |\n\n全模型各变量 VIF 介于 1.27～2.19，其中 x₁（P=0.7006）无统计学意义。下方附最优三变量模型参数估计表与三阶偏相关结果，请计算并补全关键结果。",
+        stem: "【表17-5】某研究者测定 27 名糖尿病患者的空腹血糖 x₅（y）与总胆固醇 x₁、甘油三酯 x₂、空腹胰岛素 x₃、糖化血红蛋白 x₄，使用 SAS 进行多重线性回归（全模型 + 逐步回归剔除无意义的 x₁）与三阶偏相关分析，SAS 输出结果如下（全模型各变量 VIF 介于 1.27～2.19）。请根据下方 SAS 输出表补全模型检验、最优方程及偏相关分析结果。",
         sasOutput:
+          "                        Analysis of Variance (Full Model: x1~x4)\n" +
+          "Source                 DF   Sum of Squares   Mean Square   F Value   Pr > F\n" +
+          "Model                   4        133.71070      33.42768    8.2778   0.0003\n" +
+          "Error                  22         88.84120       4.03824\n" +
+          "Corrected Total        26        222.55190\n\n" +
+          "Root MSE        2.00954    R-Square     0.6008\n" +
+          "Dependent Mean  8.74815    Adj R-Sq     0.5282\n\n" +
           "                Parameter Estimates (Optimal Model: x2 x3 x4)\n" +
           "Variable     DF   Parameter Estimate   Std Error   t Value   Pr > |t|   Standardized Est\n" +
           "Intercept     1              6.49960     1.30912      4.96     <.0001                  0\n" +
@@ -825,7 +832,7 @@ window.QUIZ_CHAPTERS.push(
           "x5 & x3           -0.42920      -2.2286       0.0363\n" +
           "x5 & x2            0.34450       1.7219       0.0993\n" +
           "x5 & x1            0.08280       0.3895       0.7006",
-        formula: "① 回归方差分析手算公式：MS_回归 = SSR / ν_回归，MS_残差 = SSE / ν_残差，F = MS_回归 / MS_残差；决定系数 R² = SSR / SST。\n② 贡献大小比标准化回归系数 |Standardized Est|（绝对值越大影响越大）。\n③ 回归方程：ŷ = Intercept + b₂x₂ + b₃x₃ + b₄x₄。",
+        formula: "直接读 SAS 输出表：① 整体检验看 Analysis of Variance 表的 F Value、Pr > F 与下方 R-Square / Adj R-Sq；② 回归方程抄 Parameter Estimates 表的 Parameter Estimate 列；③ 贡献大小比 Standardized Est 绝对值；④ 偏相关看 Partial r。",
         template: "1. 全模型整体检验：F = {{0}}（P = 0.0003 < 0.01），决定系数 R² = {{1}}，校正决定系数 R²c = 0.5282；各变量 VIF 均远小于 10，不存在严重多重共线性；\n2. 剔除无意义的 x₁ 后最优回归方程：ŷ = 6.4996 + {{2}}x₂ {{3}}x₃ + 0.6632x₄（整体 F = 11.4072，P < 0.0001，R²c 提高至 0.5456，三个偏回归系数 P 均 < 0.05）；\n3. 按标准化回归系数绝对值排序，对空腹血糖影响最大的因素是{{4}}（|b₄'|=0.4133）；\n4. 三阶偏相关分析（ν=22）：控制其余3变量后，x₄（糖化血红蛋白）与 x₅ 的偏相关系数 r_偏 = {{5}}（t=2.6235，P=0.0155），x₃ 与 x₅ 呈显著负偏相关（r_偏=−0.4292，P=0.0363），而 x₁ 与 x₅ 偏相关无统计学意义（r_偏=0.0828，P=0.7006）。",
         blanks: [
           { answer: "8.2778", accept: ["8.2778", "8.28", "8.278"], tol: 0.02 },
