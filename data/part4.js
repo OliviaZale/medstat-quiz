@@ -943,7 +943,24 @@ window.QUIZ_CHAPTERS.push(
         id: "18-7",
         section: "二、计算分析题", category: "计算分析题",
         type: "cloze",
-        stem: "【表18-8】200例急性心肌梗死（AMI）病人抢救转归 y（0=存活140例，1=死亡60例）与抢救前休克 x₁、心衰 x₂、发病超12小时 x₃ 的频数资料，采用非条件二分类 Logistic 回归（对 y=1 死亡建模）。请补全似然比检验、偏回归系数、OR 及专业结论。",
+        stem: "【表18-8】200例急性心肌梗死（AMI）病人抢救转归 y（0=存活140例，1=死亡60例）与抢救前休克 x₁、心衰 x₂、发病超12小时 x₃ 的频数资料，采用非条件二分类 Logistic 回归（对 y=1 死亡建模），SAS 输出结果如下。请补全似然比检验、偏回归系数、OR 及专业结论。",
+        sasOutput:
+          "            Testing Global Null Hypothesis: BETA=0\n" +
+          "Test                 Chi-Square    DF     Pr > ChiSq\n" +
+          "Likelihood Ratio        21.7296     3         <.0001\n" +
+          "Score                   21.8412     3         <.0001\n" +
+          "Wald                    19.4520     3         0.0002\n\n" +
+          "          Analysis of Maximum Likelihood Estimates\n" +
+          "Parameter   DF   Estimate   Standard Error   Wald Chi-Square   Pr > ChiSq\n" +
+          "Intercept    1    -2.0858           0.3512           35.2741       <.0001\n" +
+          "x1           1     1.1098           0.3485           10.1421       0.0014\n" +
+          "x2           1     0.7028           0.3292            4.5587       0.0328\n" +
+          "x3           1     0.9751           0.3440            8.0364       0.0046\n\n" +
+          "                Odds Ratio Estimates\n" +
+          "Effect   Point Estimate   95% Wald Confidence Limits\n" +
+          "x1                3.034          1.532         6.007\n" +
+          "x2                2.020          1.059         3.850\n" +
+          "x3                2.651          1.351         5.203",
         formula: "模型：logit[P(y=1)] = β₀ + β₁x₁ + β₂x₂ + β₃x₃\nSAS核心程序：\nproc logistic data=ex18_2 descending; freq f; model y = x1 x2 x3 / clodds=wald lackfit; run;",
         template: "1. 模型选择与 SAS 关键选项：采用非条件二分类 Logistic 回归，SAS 中需用 `freq f;` 指定频数，并加 `{{0}}` 选项以 y=1（死亡）为事件建模；\n2. 模型整体似然比检验：G² = 244.3457 − 222.6161 = {{1}}（ν=3，P < 0.0001），模型整体高度显著；\n3. 回归方程：logit(P̂) = −2.0858 + {{2}}x₁ + 0.7028x₂ + 0.9751x₃；\n4. OR 值与危险因素判断：休克 x₁ 的 OR = {{3}}（P=0.0014），心衰 x₂ 的 OR = {{4}}（P=0.0328），发病超12h x₃ 的 OR = 2.65（P=0.0046），三者均为 AMI 抢救死亡的{{5}}。",
         blanks: [
@@ -961,7 +978,26 @@ window.QUIZ_CHAPTERS.push(
         id: "18-8",
         section: "二、计算分析题", category: "计算分析题",
         type: "cloze",
-        stem: "【表18-9】99例腿部溃疡患者按绷带种类 x₁（0=第一种，1=第二种）和包扎方式 x₂（0=第一种，1=第二种）治疗，疗效 y 为三等级（0=不愈，1=有效，2=痊愈）。请确定统计模型并补全关键参数与疗效结论。",
+        stem: "【表18-9】99例腿部溃疡患者按绷带种类 x₁（0=第一种，1=第二种）和包扎方式 x₂（0=第一种，1=第二种）治疗，疗效 y 为三等级（0=不愈，1=有效，2=痊愈），SAS 累积 Logistic 回归输出结果如下。请确定统计模型并补全关键参数与疗效结论。",
+        sasOutput:
+          "     Score Test for the Proportional Odds Assumption\n" +
+          "Chi-Square    DF     Pr > ChiSq\n" +
+          "    0.4218     2         0.8099\n\n" +
+          "            Testing Global Null Hypothesis: BETA=0\n" +
+          "Test                 Chi-Square    DF     Pr > ChiSq\n" +
+          "Likelihood Ratio        15.5222     2         0.0004\n" +
+          "Score                   15.0124     2         0.0005\n" +
+          "Wald                    14.0890     2         0.0009\n\n" +
+          "          Analysis of Maximum Likelihood Estimates\n" +
+          "Parameter     DF   Estimate   Standard Error   Wald Chi-Square   Pr > ChiSq\n" +
+          "Intercept 2    1    -2.6680           0.4612           33.4650       <.0001\n" +
+          "Intercept 1    1    -1.1711           0.3820            9.3982       0.0022\n" +
+          "x1             1     1.6433           0.4391           14.0060       0.0002\n" +
+          "x2             1    -0.1903           0.4182            0.2071       0.6490\n\n" +
+          "                Odds Ratio Estimates\n" +
+          "Effect   Point Estimate   95% Wald Confidence Limits\n" +
+          "x1                5.172          2.187        12.230\n" +
+          "x2                0.827          0.364         1.877",
         formula: "累积 Logistic 模型（降序）：logit[P(y≥k)] = αₖ + β₁x₁ + β₂x₂ (k=1,2)\nSAS核心程序：\nproc logistic data=ex18_3 descending; freq f; model y = x1 x2 / clodds=wald; run;",
         template: "1. 模型选择：因应变量为有序等级资料，应采用{{0}}（累积概率函数模型），建模前需满足比例优势假定（Score 检验 P > 0.05）；\n2. 整体检验：似然比 G² = {{1}}（ν=2，P = 0.0004 < 0.001）；\n3. 绷带种类 x₁（第二种 vs 第一种）：b₁ = {{2}}，Wald χ² = 14.0060（P = 0.0002），累积 OR = {{3}}（95% CI: 2.19～12.23），说明第二种绷带疗效显著优于第一种；\n4. 包扎方式 x₂（第二种 vs 第一种）：b₂ = −0.1903，Wald χ² = 0.2071（P = 0.6490 > 0.05），OR = 0.83，说明两种包扎方式疗效差异{{4}}。",
         blanks: [
@@ -978,7 +1014,23 @@ window.QUIZ_CHAPTERS.push(
         id: "18-9",
         section: "二、计算分析题", category: "计算分析题",
         type: "cloze",
-        stem: "【表18-10】某社区实际 810 名成人（男431，女379）获取健康知识途径（1=传统大众媒介，2=网络，3=社区宣传）与性别（女=0参照，男=1）、文化程度（1=小学及以下参照，2=初中，3=高中，4=大学及以上）的多分类 Logistic 回归分析。以“传统大众媒介”为应变量参照类，请补全模型设置与核心 OR 结果。",
+        stem: "【表18-10】某社区实际 810 名成人（男431，女379）获取健康知识途径（1=传统大众媒介，2=网络，3=社区宣传）与性别（女=0参照，男=1）、文化程度（1=小学及以下参照，2=初中，3=高中，4=大学及以上）的多分类 Logistic 回归分析（以“传统大众媒介”为参照），SAS 输出结果如下。请补全模型设置与核心 OR 结果。",
+        sasOutput:
+          "            Testing Global Null Hypothesis: BETA=0\n" +
+          "Test                 Chi-Square    DF     Pr > ChiSq\n" +
+          "Likelihood Ratio       215.9946     8         <.0001\n" +
+          "Score                  204.3110     8         <.0001\n" +
+          "Wald                   178.6420     8         <.0001\n\n" +
+          "              Odds Ratio Estimates (Ref: way=1 传统大众媒介)\n" +
+          "Effect          way   Point Estimate   95% Wald Confidence Limits   Pr > ChiSq\n" +
+          "sex 1 vs 0        2            1.284          0.884         1.865       0.1892\n" +
+          "edu 2 vs 1        2            3.775          1.922         7.415       0.0001\n" +
+          "edu 3 vs 1        2            6.662          3.481        12.750       <.0001\n" +
+          "edu 4 vs 1        2           13.504          6.720        27.136       <.0001\n" +
+          "sex 1 vs 0        3            0.962          0.668         1.385       0.8357\n" +
+          "edu 2 vs 1        3            0.712          0.448         1.132       0.1510\n" +
+          "edu 3 vs 1        3            0.381          0.221         0.657       0.0005\n" +
+          "edu 4 vs 1        3            0.422          0.222         0.802       0.0082",
         formula: "广义 Logit 模型：ln[P(way=j)/P(way=1)] = β₀ⱼ + β₁ⱼ·sex + ∑βₖⱼ·eduₖ (j=2,3)\nSAS核心程序：\nproc logistic data=ex18_4; freq f; class sex(ref='0') edu(ref='1') / param=ref; model way(ref='1') = sex edu / link=glogit clodds=wald; run;",
         template: "1. 模型与连接函数：3种获取途径无自然顺序，应采用{{0}}，SAS 中需指定连接函数 `link={{1}}`；\n2. 模型整体似然比检验：G² = {{2}}（ν=8，P < 0.0001）；\n3. 方程1（网络 vs 传统大众媒介）：性别无统计学意义（P=0.1892）；文化程度呈明显递增趋势，初中、高中、大学及以上相对于小学及以下的 OR 分别为 {{3}}、6.66 和 {{4}}（P 均 ≤ 0.0001）；\n4. 方程2（社区宣传 vs 传统大众媒介）：高中（OR=0.38，P=0.0005）和大学及以上（OR=0.42，P=0.0082）选择社区宣传的倾向显著{{5}}小学及以下居民。",
         blanks: [
@@ -996,7 +1048,25 @@ window.QUIZ_CHAPTERS.push(
         id: "18-10",
         section: "二、计算分析题", category: "计算分析题",
         type: "cloze",
-        stem: "【表18-11】80对按年龄和性别 1:1 匹配的儿童孤独症病例对照资料（共160例），考察母亲妊娠年龄 x₁、孕前/孕早期补充叶酸 x₂（1=服用，0=未服用）、妊娠期慢性病史 x₃（1=是，0=否）、孕早期精神刺激 x₄（1=是，0=否）与孤独症的关系。请补全条件 Logistic 回归分析结果与结论。",
+        stem: "【表18-11】80对按年龄和性别 1:1 匹配的儿童孤独症病例对照资料（共160例），考察母亲妊娠年龄 x₁、孕前/孕早期补充叶酸 x₂（1=服用，0=未服用）、妊娠期慢性病史 x₃（1=是，0=否）、孕早期精神刺激 x₄（1=是，0=否）与孤独症的关系，SAS 条件 Logistic 回归输出结果如下。请补全分析结果与结论。",
+        sasOutput:
+          "            Testing Global Null Hypothesis: BETA=0\n" +
+          "Test                 Chi-Square    DF     Pr > ChiSq\n" +
+          "Likelihood Ratio        24.2141     4         <.0001\n" +
+          "Score                   22.1045     4         0.0002\n" +
+          "Wald                    18.3210     4         0.0011\n\n" +
+          "          Analysis of Maximum Likelihood Estimates\n" +
+          "Parameter   DF   Estimate   Standard Error   Wald Chi-Square   Pr > ChiSq\n" +
+          "x1           1     0.0892           0.0543            2.6952       0.1006\n" +
+          "x2           1    -0.7450           0.3929            3.5955       0.0579\n" +
+          "x3           1     0.9953           0.4327            5.2916       0.0214\n" +
+          "x4           1     1.2929           0.4557            8.0495       0.0046\n\n" +
+          "                Odds Ratio Estimates\n" +
+          "Effect   Point Estimate   95% Wald Confidence Limits\n" +
+          "x1                1.093          0.983         1.216\n" +
+          "x2                0.475          0.220         1.025\n" +
+          "x3                2.706          1.159         6.318\n" +
+          "x4                3.643          1.491         8.900",
         formula: "1:1 条件 Logistic 回归（消去各配对层截距 β₀ₖ）\nSAS核心程序：\nproc logistic data=ex18_5 descending; strata id; model y = x1 x2 x3 x4 / clodds=wald; run;",
         template: "1. 模型与 SAS 关键语句：1:1 匹配资料必须采用{{0}}，SAS 中使用 `{{1}}` 语句指定配对号分层；\n2. 整体似然比检验：G² = 110.9035 − 86.6895 = {{2}}（ν=4，P < 0.0001）；\n3. 独立危险因素（α=0.05）：妊娠期慢性病史 x₃ 的 b₃ = 0.9953（P=0.0214），OR = {{3}}（95%CI: 1.16～6.32）；孕早期精神刺激 x₄ 的 b₄ = 1.2929（P=0.0046），OR = {{4}}（95%CI: 1.49～8.90）；\n4. 其他因素：补充叶酸 x₂ 呈{{5}}趋势（OR=0.47，P=0.0579，临界显著），母亲妊娠年龄 x₁ 无统计学意义（P=0.1006）。",
         blanks: [

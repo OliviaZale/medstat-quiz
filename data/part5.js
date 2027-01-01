@@ -193,7 +193,22 @@ window.QUIZ_CHAPTERS.push(
         id: "19-14",
         category: "计算分析题",
         type: "cloze",
-        stem: "两种疗法治疗白血病的生存时间资料（月，“+”表示删失/截尾）及 Kaplan-Meier 法部分计算结果如下：\n\n| 组别 | 例数 n | 生存时间（月，“+”为删失） | 死亡数 / 删失数 | 关键时间点累积生存率 S(t) |\n| --- | --- | --- | --- | --- |\n| 中药+化疗组 | 16 | 2+, 4, 6+, 6+, 8+, 9, 9+, 10, 12+, 13, 18, 19+, 24, 26, 31, 43+ | 8 / 8 | S(18) = 0.5387，S(24) = 0.4040 |\n| 单纯化疗对照组 | 10 | 1, 2+, 3, 6, 7, 7+, 11, 11+, 13, 17 | 7 / 3 | S(7) = 0.5625，S(11) = 0.4219 |\n\n请用 Kaplan-Meier 法和 Log-rank 检验完成分析。",
+        stem: "两种疗法治疗白血病的生存时间资料（月，“+”表示删失/截尾）及 SAS `PROC LIFETEST`（Kaplan-Meier 法 + Log-Rank 检验）输出结果如下，请完成分析。",
+        sasOutput:
+          "                    Quartile Estimates (Stratum 1: 中药+化疗组, n=16)\n" +
+          "Percent    Point Estimate    95% Confidence Interval (Lower / Upper)\n" +
+          "     75           31.0000             24.0000            .\n" +
+          "     50           24.0000             10.0000       31.0000\n" +
+          "     25           10.0000              4.0000       24.0000\n\n" +
+          "                    Quartile Estimates (Stratum 2: 单纯化疗对照组, n=10)\n" +
+          "Percent    Point Estimate    95% Confidence Interval (Lower / Upper)\n" +
+          "     75           13.0000             11.0000       17.0000\n" +
+          "     50           11.0000              3.0000       13.0000\n" +
+          "     25            6.0000              1.0000       11.0000\n\n" +
+          "                    Test of Equality over Strata\n" +
+          "Test              Chi-Square    DF    Pr > Chi-Square\n" +
+          "Log-Rank              6.5792     1             0.0103\n" +
+          "Wilcoxon              5.4120     1             0.0200",
         formula: "KM法：S(tₖ) = ∏(1 − dᵢ/nᵢ)；精确 Log-rank：χ² = (O₁ − E₁)² / V（O₁=8, E₁=11.7877, V=2.1806）\nSAS：proc lifetest data=leukemia method=km; time time*censor(0); strata group / test=logrank; run;",
         template: "由 Kaplan-Meier 法可得：中药组累积生存率首次降至 ≤ 0.50 的时间点（中位生存时间）为{{0}}个月；对照组中位生存时间为{{1}}个月。进行两组生存曲线比较的精确 Log-rank 检验，得统计量 χ² = {{2}}（ν = 1），P = {{3}} < 0.05。按 α = 0.05 水准拒绝 H₀，结合中位生存时间可认为中药+化疗组生存情况{{4}}单纯化疗对照组。",
         blanks: [
