@@ -352,14 +352,23 @@
   }
 
   // 合并两份跨设备进度（按题目的 updatedAt 取最新）
-  function mergeRemoteState(remote) {
+  // silent = true 表示后台自动同步：绝不重建当前答题卡 filteredList，避免「仅看未做/错题本」每做一题被踢出跳题
+  function mergeRemoteState(remote, silent = false) {
     if (!remote || typeof remote !== "object") return false;
+    const curQ = filteredList[currentIdx];
+    const curId = curQ ? curQ.id : null;
+    const prevCurUpdated = curId && state.records[curId] ? (state.records[curId].updatedAt || 0) : 0;
+    let curChangedByRemote = false;
+
     const mergedRecords = { ...state.records };
     const rRec = remote.records || {};
     for (const [qid, item] of Object.entries(rRec)) {
       const localItem = mergedRecords[qid];
-      if (!localItem || (item.updatedAt || 0) >= (localItem.updatedAt || 0)) {
+      if (!localItem || (item.updatedAt || 0) > (localItem.updatedAt || 0)) {
         mergedRecords[qid] = item;
+        if (qid === curId && (item.updatedAt || 0) > prevCurUpdated) {
+          curChangedByRemote = true;
+        }
       }
     }
     const mergedFavs = { ...state.favorites, ...(remote.favorites || {}) };
@@ -373,7 +382,18 @@
     applyDifficultyUI();
     updateStats();
     renderSidebar();
-    rebuildFilteredList(false);
+    if (silent) {
+      if (curChangedByRemote) renderCurrentQuestion();
+    } else {
+      rebuildFilteredList(false);
+      if (curId) {
+        const keepIdx = filteredList.findIndex((q) => q.id === curId);
+        if (keepIdx >= 0 && keepIdx !== currentIdx) {
+          currentIdx = keepIdx;
+          renderCurrentQuestion();
+        }
+      }
+    }
     return true;
   }
 
@@ -2037,7 +2057,7 @@
         const gist = await getRes.json();
         const content = gist.files?.[FILE_NAME]?.content;
         if (content) {
-          mergeRemoteState(JSON.parse(content));
+          mergeRemoteState(JSON.parse(content), silent);
         }
       }
 
@@ -2090,7 +2110,7 @@
         const r = await fetch(endpoint);
         if (r.ok) {
           const data = await r.json();
-          if (data && data.records) mergeRemoteState(data);
+          if (data && data.records) mergeRemoteState(data, silent);
         }
       }
       if (direction === "push" || direction === "both") {
