@@ -68,8 +68,23 @@
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
+        const recs = parsed.records || {};
+        const hist = parsed.history || {};
+        // 自动将旧版已有作答记录回填到永久历史统计中，不丢失以往刷题次数
+        for (const [qid, r] of Object.entries(recs)) {
+          if (!hist[qid] && r && (r.status === "correct" || r.status === "wrong")) {
+            hist[qid] = {
+              attempts: 1,
+              correct: r.status === "correct" ? 1 : 0,
+              wrong: r.status === "wrong" ? 1 : 0,
+              lastAt: r.updatedAt || 0
+            };
+          }
+        }
         return {
-          records: parsed.records || {},     // { [qId]: { status: 'correct'|'wrong', userAnswer, updatedAt } }
+          records: recs,                      // 当前轮作答状态 { [qId]: { status: 'correct'|'wrong', userAnswer, updatedAt } }
+          history: hist,                      // 永久累计统计（重刷不清空）{ [qId]: { attempts, correct, wrong, lastAt } }
+          deletedRecords: parsed.deletedRecords || {}, // { [qId]: deletedAt } 云同步当前轮重刷标记
           favorites: parsed.favorites || {}, // { [qId]: true }
           mode: parsed.mode || "standard",   // 'easy' | 'standard' | 'challenge'
           theme: parsed.theme || "light",
@@ -79,7 +94,7 @@
         };
       }
     } catch (_) {}
-    return { records: {}, favorites: {}, mode: "standard", theme: "light", fontIdx: 1, autoNext: false, updatedAt: 0 };
+    return { records: {}, history: {}, deletedRecords: {}, favorites: {}, mode: "standard", theme: "light", fontIdx: 1, autoNext: false, updatedAt: 0 };
   }
 
   function loadSyncCfg() {
@@ -338,8 +353,38 @@
   // DOM 快捷引用
   const $ = (id) => document.getElementById(id);
 
+  function recordQuestionAnswer(qid, isCorrect, userAnswer, now = Date.now()) {
+    state.records[qid] = {
+      status: isCorrect ? "correct" : "wrong",
+      userAnswer,
+      updatedAt: now
+    };
+    if (!state.history) state.history = {};
+    const h = state.history[qid] || { attempts: 0, correct: 0, wrong: 0, lastAt: 0 };
+    h.attempts = (h.attempts || 0) + 1;
+    if (isCorrect) h.correct = (h.correct || 0) + 1;
+    else h.wrong = (h.wrong || 0) + 1;
+    h.lastAt = now;
+    state.history[qid] = h;
+    if (state.deletedRecords && state.deletedRecords[qid]) delete state.deletedRecords[qid];
+  }
+
+  function clearQuestionRecord(qid, now = Date.now()) {
+    delete state.records[qid];
+    if (!state.deletedRecords) state.deletedRecords = {};
+    state.deletedRecords[qid] = now;
+  }
+
   function saveState(triggerCloud = true) {
     state.updatedAt = Date.now();
+    if (state.deletedRecords) {
+      for (const [qid, delAt] of Object.entries(state.deletedRecords)) {
+        const rec = state.records[qid];
+        if (rec && (rec.updatedAt || 0) > (delAt || 0)) {
+          delete state.deletedRecords[qid];
+        }
+      }
+    }
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     updateStats();
     renderSidebar();
@@ -360,19 +405,65 @@
     const prevCurUpdated = curId && state.records[curId] ? (state.records[curId].updatedAt || 0) : 0;
     let curChangedByRemote = false;
 
+    // 合并删除墓碑（取本地与云端较新的删除时间戳），避免重刷/重做后被云端旧记录复活
+    const mergedDeleted = { ...(state.deletedRecords || {}) };
+    for (const [qid, delAt] of Object.entries(remote.deletedRecords || {})) {
+      if ((delAt || 0) > (mergedDeleted[qid] || 0)) mergedDeleted[qid] = delAt;
+    }
+
     const mergedRecords = { ...state.records };
     const rRec = remote.records || {};
     for (const [qid, item] of Object.entries(rRec)) {
+      const delAt = mergedDeleted[qid] || 0;
+      const itemAt = item.updatedAt || 0;
+      if (itemAt <= delAt) continue; // 云端记录早于本地/远端重刷删除时间，忽略！
       const localItem = mergedRecords[qid];
-      if (!localItem || (item.updatedAt || 0) > (localItem.updatedAt || 0)) {
+      if (!localItem || itemAt > (localItem.updatedAt || 0)) {
         mergedRecords[qid] = item;
-        if (qid === curId && (item.updatedAt || 0) > prevCurUpdated) {
+        if (qid === curId && itemAt > prevCurUpdated) {
           curChangedByRemote = true;
         }
       }
     }
+    // 同步远端删除墓碑：若本地记录早于远端重刷时间，也同步清除
+    for (const [qid, delAt] of Object.entries(mergedDeleted)) {
+      const rec = mergedRecords[qid];
+      if (rec && (rec.updatedAt || 0) <= (delAt || 0)) {
+        delete mergedRecords[qid];
+        if (qid === curId) curChangedByRemote = true;
+      } else if (rec && (rec.updatedAt || 0) > (delAt || 0)) {
+        delete mergedDeleted[qid];
+      }
+    }
+
+    // 合并永久历史刷题次数与正确/错误次数（单调累加取较大值，永不丢失）
+    const mergedHistory = { ...(state.history || {}) };
+    for (const [qid, rh] of Object.entries(remote.history || {})) {
+      if (!rh || typeof rh !== "object") continue;
+      const lh = mergedHistory[qid];
+      if (!lh) {
+        mergedHistory[qid] = {
+          attempts: rh.attempts || 0,
+          correct: rh.correct || 0,
+          wrong: rh.wrong || 0,
+          lastAt: rh.lastAt || 0
+        };
+      } else {
+        const c = Math.max(lh.correct || 0, rh.correct || 0);
+        const w = Math.max(lh.wrong || 0, rh.wrong || 0);
+        mergedHistory[qid] = {
+          attempts: Math.max(lh.attempts || 0, rh.attempts || 0, c + w),
+          correct: c,
+          wrong: w,
+          lastAt: Math.max(lh.lastAt || 0, rh.lastAt || 0)
+        };
+      }
+    }
+
     const mergedFavs = { ...state.favorites, ...(remote.favorites || {}) };
     state.records = mergedRecords;
+    state.history = mergedHistory;
+    state.deletedRecords = mergedDeleted;
     state.favorites = mergedFavs;
     if (remote.mode && (remote.updatedAt || 0) > (state.updatedAt || 0)) {
       state.mode = remote.mode;
@@ -459,10 +550,11 @@
     return false;
   }
 
-  // 统计更新（仅统计当前所选题库，原题与模拟题严格隔离）
+  // 统计更新（仅统计当前所选题库，原题与模拟题严格隔离；同时汇总永久累计刷题次数与正确率）
   function updateStats() {
     const qs = getActiveBank().questions;
     let done = 0, ok = 0, wrong = 0, favCount = 0;
+    let totalAttempts = 0, totalCorrect = 0;
     for (const q of qs) {
       const r = state.records[q.id];
       if (r) {
@@ -470,10 +562,29 @@
         if (r.status === "correct") ok++;
         else if (r.status === "wrong") wrong++;
       }
+      const h = state.history?.[q.id];
+      if (h && h.attempts > 0) {
+        totalAttempts += h.attempts;
+        totalCorrect += (h.correct || 0);
+      }
       if (state.favorites[q.id]) favCount++;
     }
-    $("stat-done").textContent = done;
-    $("stat-acc").textContent = done ? Math.round((ok / done) * 100) + "%" : "0%";
+    const statDoneEl = $("stat-done");
+    const statAccEl = $("stat-acc");
+    if (statDoneEl) {
+      statDoneEl.innerHTML = totalAttempts > done
+        ? `${done}<span class="stat-sub">累计${totalAttempts}次</span>`
+        : String(done);
+      statDoneEl.title = `本轮已刷 ${done} 题 · 历史累计作答 ${totalAttempts} 次`;
+    }
+    if (statAccEl) {
+      const roundAcc = done ? Math.round((ok / done) * 100) : 0;
+      const histAcc = totalAttempts ? Math.round((totalCorrect / totalAttempts) * 100) : 0;
+      statAccEl.innerHTML = totalAttempts > done
+        ? `${roundAcc}%<span class="stat-sub">累计${histAcc}%</span>`
+        : `${roundAcc}%`;
+      statAccEl.title = `本轮正确 ${ok}/${done} · 历史累计正确 ${totalCorrect}/${totalAttempts} 次（${histAcc}%）`;
+    }
     $("stat-wrong").textContent = wrong;
     $("badge-wrong").textContent = wrong;
     $("badge-fav").textContent = favCount;
@@ -1303,16 +1414,16 @@
         if (q.type === "mcq") {
           const ok = ua === q.answer;
           if (!ok) wrongCount++;
-          state.records[q.id] = { status: ok ? "correct" : "wrong", userAnswer: ua || "", updatedAt: now };
+          recordQuestionAnswer(q.id, ok, ua || "", now);
         } else if (q.type === "judge") {
           const ok = ua !== undefined && ua === !!q.answer;
           if (!ok) wrongCount++;
-          state.records[q.id] = { status: ok ? "correct" : "wrong", userAnswer: ua, updatedAt: now };
+          recordQuestionAnswer(q.id, ok, ua, now);
         } else {
           const b = latestSc.bigItems.find((x) => x.q.id === q.id);
           const ok = b && b.pts >= 7;
           if (!ok) wrongCount++;
-          state.records[q.id] = { status: ok ? "correct" : "wrong", userAnswer: ua || "", updatedAt: now };
+          recordQuestionAnswer(q.id, ok, ua || "", now);
         }
       });
       examState.wrongSynced = true;
@@ -1406,6 +1517,11 @@
 
     const sasBoxHtml = renderSasBlock(q, false);
 
+    const qHist = state.history?.[q.id];
+    const histTagHtml = (!inClosedRunning && qHist && qHist.attempts > 0)
+      ? `<span class="tag tag-history ${qHist.wrong > 0 ? "has-wrong" : "all-ok"}" title="重刷不会清空本题历史刷题次数与正确次数">📊 已刷 ${qHist.attempts} 次 · 对 ${qHist.correct} / 错 ${qHist.wrong}</span>`
+      : "";
+
     stage.innerHTML = `
       <article class="q-card">
         <div class="q-head">
@@ -1416,6 +1532,7 @@
             ${Array.isArray(q.sasImages) && q.sasImages.length ? `<span class="tag tag-orig-ex">📘 课本原例题 · SAS原图</span>` : ""}
             <span class="tag tag-cat">${escapeHtml(q.category || "练习题")} #${q._chapterIdx}</span>
             ${q.type === "cloze" ? `<span class="tag tag-mode">${modeName}</span>` : ""}
+            ${histTagHtml}
           </div>
           <div class="q-head-actions">
             <button id="btn-fav-q" class="fav-btn ${isFav ? "active" : ""}">${isFav ? "★ 已收藏" : "☆ 收藏"}</button>
@@ -1824,7 +1941,7 @@
     });
 
     $("btn-redo-q")?.addEventListener("click", () => {
-      delete state.records[q.id];
+      clearQuestionRecord(q.id);
       saveState(true);
       renderCurrentQuestion();
     });
@@ -1863,11 +1980,7 @@
         btn.addEventListener("click", () => {
           const letter = btn.dataset.letter;
           const isOk = letter === q.answer;
-          state.records[q.id] = {
-            status: isOk ? "correct" : "wrong",
-            userAnswer: letter,
-            updatedAt: Date.now()
-          };
+          recordQuestionAnswer(q.id, isOk, letter);
           saveState(true);
           renderCurrentQuestion();
           recordQuickResult(isOk, true);
@@ -1881,11 +1994,7 @@
         btn.addEventListener("click", () => {
           const val = btn.dataset.judge === "true";
           const isOk = val === !!q.answer;
-          state.records[q.id] = {
-            status: isOk ? "correct" : "wrong",
-            userAnswer: val,
-            updatedAt: Date.now()
-          };
+          recordQuestionAnswer(q.id, isOk, val);
           saveState(true);
           renderCurrentQuestion();
           recordQuickResult(isOk, true);
@@ -1904,21 +2013,13 @@
           $("challenge-result").style.display = "block";
         });
         $("btn-self-ok")?.addEventListener("click", () => {
-          state.records[q.id] = {
-            status: "correct",
-            userAnswer: $("challenge-input")?.value || "",
-            updatedAt: Date.now()
-          };
+          recordQuestionAnswer(q.id, true, $("challenge-input")?.value || "");
           saveState(true);
           renderCurrentQuestion();
           recordQuickResult(true, false);
         });
         $("btn-self-bad")?.addEventListener("click", () => {
-          state.records[q.id] = {
-            status: "wrong",
-            userAnswer: $("challenge-input")?.value || "",
-            updatedAt: Date.now()
-          };
+          recordQuestionAnswer(q.id, false, $("challenge-input")?.value || "");
           saveState(true);
           renderCurrentQuestion();
           recordQuickResult(false, false);
@@ -1963,11 +2064,7 @@
             const inp = document.querySelector(`.blank-input[data-bidx="${i}"]`);
             if (inp && !checkBlankAnswer(vals[i], b)) allOk = false;
           });
-          state.records[q.id] = {
-            status: allOk ? "correct" : "wrong",
-            userAnswer: vals,
-            updatedAt: Date.now()
-          };
+          recordQuestionAnswer(q.id, allOk, vals);
           saveState(true);
           renderCurrentQuestion();
           recordQuickResult(allOk, false);
@@ -1975,11 +2072,7 @@
 
         $("btn-peek-answer")?.addEventListener("click", () => {
           const blanks = q.blanks || [];
-          state.records[q.id] = {
-            status: "wrong",
-            userAnswer: blanks.map(() => ""),
-            updatedAt: Date.now()
-          };
+          recordQuestionAnswer(q.id, false, blanks.map(() => ""));
           saveState(true);
           renderCurrentQuestion();
         });
@@ -2316,8 +2409,9 @@
         alert("当前答题卡暂无错题！");
         return;
       }
-      if (!confirm(`确定清空当前答题卡中这 ${wrongIndices.length} 道错题的作答记录，并跳到第 1 道错题重新刷吗？`)) return;
-      wrongIndices.forEach((idx) => { delete state.records[filteredList[idx].id]; });
+      if (!confirm(`确定开启新一轮重刷当前答题卡的 ${wrongIndices.length} 道错题吗？\n（仅重置本轮作答以便重做，历史刷题次数与正确次数永久保留！）`)) return;
+      const delNow = Date.now();
+      wrongIndices.forEach((idx) => { clearQuestionRecord(filteredList[idx].id, delNow); });
       currentIdx = wrongIndices[0];
       $("sheet-modal")?.classList.add("hidden");
       saveState(true);
@@ -2327,10 +2421,11 @@
     }
 
     const msg = currentView === "wrong"
-      ? `确定一键重刷当前错题答题卡（共 ${filteredList.length} 题）吗？\n当前错题列表会保留在答题卡中供你从第 1 题逐题重刷：做对即移出错题本，做错自动保留。`
-      : `确定清空当前答题卡全部 ${filteredList.length} 道题的作答记录，并从第 1 题重新刷吗？`;
+      ? `确定一键重刷当前错题答题卡（共 ${filteredList.length} 题）吗？\n当前错题列表会保留供逐题重刷，且历史刷题次数与正确次数永久保留！`
+      : `确定开启新一轮重刷当前答题卡（共 ${filteredList.length} 题）吗？\n（仅重置本轮作答以便重新作答，历史刷题次数与正确次数永久保留！）`;
     if (!confirm(msg)) return;
-    filteredList.forEach((q) => { delete state.records[q.id]; });
+    const delNow = Date.now();
+    filteredList.forEach((q) => { clearQuestionRecord(q.id, delNow); });
     currentIdx = 0;
     $("sheet-modal")?.classList.add("hidden");
     saveState(true);

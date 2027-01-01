@@ -1457,3 +1457,37 @@ body.dark .sym-glossary-title,
 body.dark .guide-symbols-title {
   color: #7dd3fc;
 }
+
+/* ==================== 永久历史刷题次数与正确次数标识 ==================== */
+.tag-history {
+  font-weight: 600;
+  border: 1px solid rgba(37, 99, 235, 0.25);
+  background: rgba(37, 99, 235, 0.08) !important;
+  color: #1d4ed8 !important;
+}
+.tag-history.all-ok {
+  border-color: rgba(22, 163, 74, 0.28);
+  background: rgba(22, 163, 74, 0.1) !important;
+  color: #15803d !important;
+}
+.tag-history.has-wrong {
+  border-color: rgba(217, 119, 6, 0.32);
+  background: rgba(245, 158, 11, 0.12) !important;
+  color: #b45309 !important;
+}
+body.dark .tag-history.all-ok {
+  color: #86efac !important;
+  background: rgba(34, 197, 94, 0.18) !important;
+}
+body.dark .tag-history.has-wrong {
+  color: #fcd34d !important;
+  background: rgba(245, 158, 11, 0.2) !important;
+}
+.stat-sub {
+  display: block;
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--text-muted);
+  margin-top: 2px;
+  line-height: 1.1;
+}
